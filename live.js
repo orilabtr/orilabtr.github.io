@@ -67,8 +67,13 @@ const Live = (() => {
       const state = i < steps.length - 1 || finished ? "done" : "current";
       return '<li class="tl-' + state + '"><span class="tl-dot"></span><span class="tl-label">' + esc(s.label) + "</span>" + (s.at ? "<small>" + day(s.at) + "</small>" : "") + "</li>";
     });
-    if (!finished) items.push('<li class="tl-end"><span class="tl-dot"></span><span class="tl-label">Bitim</span>' + (job.due ? "<small>" + day(job.due) + "</small>" : "") + "</li>");
-    return '<ol class="timeline" style="grid-template-columns:repeat(' + items.length + ',minmax(64px,1fr))">' + items.join("") + "</ol>";
+    // Sonrası belli değil: başta 6-7, ilerledikçe her zaman en az 3 boş nokta kalır; bitim verilince bitime ulaşır.
+    if (job.status !== "red") {
+      const blanks = finished ? 0 : Math.max(3, 8 - steps.length);
+      for (let i = 0; i < blanks; i++) items.push('<li class="tl-blank"><span class="tl-dot"></span><span class="tl-label">&nbsp;</span></li>');
+      items.push('<li class="tl-end' + (finished ? " tl-reached" : "") + '"><span class="tl-dot"></span><span class="tl-label">Bitim</span>' + (job.due ? "<small>" + day(job.due) + "</small>" : "") + "</li>");
+    }
+    return '<ol class="timeline" style="grid-template-columns:repeat(' + items.length + ',minmax(52px,1fr))">' + items.join("") + "</ol>";
   }
 
   /** Her saniye çalışan küçük güncelleyici: kalan süre, yüzde, sıcaklık. */
