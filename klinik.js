@@ -191,7 +191,7 @@
       '<div class="nj-col"><h2>Hasta ve iş</h2>' +
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +
       '<label>Hekim<input name="doctor" required maxlength="80" list="nj-doctors" autocomplete="off" placeholder="Hekim seçin veya yazın"><datalist id="nj-doctors">' + clinicDoctors().map((d) => '<option value="' + esc(d) + '">').join("") + "</datalist></label>" +
-      '<label>Hasta adı / kodu<input name="patientCode" required maxlength="60" placeholder="Örn. A. Yılmaz veya dosya no" autocomplete="off"><span class="field-hint">KVKK için baş harf veya dosya numarası yeterlidir.</span></label>' +
+      '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
       '<label>İş türü<select name="type" required><option value="">Seçin</option>' + Platform.WORK_TYPES.map((t) => "<option>" + t + "</option>").join("") + "</select></label>" +
       '<div class="nj-row"><label>Renk (Vita)<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü (kurye)</label></fieldset>' +
