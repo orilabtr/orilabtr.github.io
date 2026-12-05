@@ -18,6 +18,7 @@ const statuses = {
   hazir: "Teslime hazır",
   teslim: "Teslim edildi"
 };
+if (typeof extendStatuses === "function") extendStatuses(statuses);
 const temporaryStages = new Set(["gecici", "gecici_basildi", "gecici_prova", "gecici_goruldu", "gecici_duzeltme", "hekim_onay"]);
 const temporaryTypes = new Set(["Diş üstü geçici", "İmplant üstü geçici"]);
 const temporaryPendingStages = new Set(["kabul", "tasarim", "gecici", "gecici_basildi", "gecici_prova", "gecici_goruldu", "gecici_duzeltme"]);
@@ -42,7 +43,14 @@ const pages = {
   geciprova: ["Geçici provalar", "Geçici provalar", "Geçici prova teslim tarihlerini ve hekim onayı bekleyen işleri takip edin."],
   takvim: ["Teslimat takvimi", "Teslimat takvimi", "Bitim ve prova tarihlerini gün gün görün."],
   arsiv: ["Tamamlanan işler", "Tamamlanan işler", "Teslim edilen protez işlerine ve ayrıntılarına ulaşın."],
-  kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar Orilab'ı kullanmayı öğrenin."]
+  kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar Orilab'ı kullanmayı öğrenin."],
+  pano: ["Üretim panosu", "Üretim panosu", "Aktif işleri aşama sütunlarında görün, sürükleyip bırakarak ilerletin."],
+  hekimler: ["Hekimler", "Hekimler ve klinikler", "Hekim kartları, iş geçmişi, iskonto ve bakiye bilgileri."],
+  cari: ["Cari & tahsilat", "Cari hesap ve tahsilat", "Teslim edilen işlerin tutarını, tahsilatları ve hekim bakiyelerini izleyin."],
+  fiyatlar: ["Fiyat listesi", "Fiyat listesi", "İş türlerine göre birim fiyatlar ve hekime özel fiyatlar."],
+  raporlar: ["Raporlar", "Raporlar", "Ciro, iş türü, hekim ve teknisyen bazında laboratuvar performansı."],
+  ayarlar: ["Ayarlar", "Ayarlar", "Laboratuvar bilgileri, mesaj şablonu, yedek ve eski kayıtları içe aktarma."],
+  hesaplar: ["Klinik hesapları", "Klinik hesapları", "Kliniklere ve personele giriş hesabı açın, şifre yenileyin, hesap kapatın."]
 };
 const scheduleKinds = {
   final: { label: "Bitim", dayLabel: "Bitim", abbr: "B" },
@@ -128,6 +136,7 @@ const sortActive = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") ||
 const sortTemporary = (a, b) => (a.trial || "9999").localeCompare(b.trial || "9999") || sortActive(a, b);
 
 async function api(path, options = {}) {
+  if (DEMO) return mockApi(path, options);
   const response = await fetch(new URL(path, apiOrigin), {
     ...options, credentials: "omit", cache: "no-store", redirect: "error",
     headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers }
@@ -351,6 +360,16 @@ function render() {
   showConnection();
   $("#metrics").hidden = selectedPage !== "panom";
   const content = $("#content-grid");
+  const feature = featurePages.has(selectedPage);
+  $("#feature-panel").hidden = !feature;
+  $("#dash-extra").hidden = selectedPage !== "panom";
+  if (feature) {
+    content.hidden = true;
+    $("#guide-panel").hidden = true;
+    renderFeature(selectedPage);
+    return;
+  }
+  if (selectedPage === "panom") renderDashExtra();
   content.hidden = selectedPage === "kilavuz";
   content.classList.toggle("full", selectedPage !== "panom");
   $("#deadlines").hidden = selectedPage !== "panom";
@@ -549,6 +568,8 @@ async function openJob(id, source) {
   }
   setCustomType();
   renderTemporaryWorkflow();
+  onJobDialogOpen(job);
+  if ($("#side-dialog").open) $("#side-dialog").close();
   dialog.showModal();
   $(".dialog-body").scrollTop = 0;
   if (!job) return;
@@ -581,6 +602,7 @@ async function saveJob(event) {
   const data = Object.fromEntries(new FormData(form));
   data.type = data.type === "__custom" ? data.customType : data.type;
   delete data.customType;
+  delete data.priceOverride;
   const existing = jobs.find((job) => job.id === editId);
   if (!data.patientCode && existing && !jobDescription(existing)) {
     data.patientCode = existing.patientCode;
@@ -602,6 +624,7 @@ async function saveJob(event) {
     });
     snapshotSequence++;
     jobs = [...jobs.filter((job) => job.id !== saved.id), saved];
+    afterJobSaved(saved);
     loadFailure = "";
     dialog.close();
     notify(id === null ? "İş kaydedildi." : "İş güncellendi.");
@@ -622,6 +645,7 @@ async function saveJob(event) {
 function finishJobDeletion(id, message) {
   snapshotSequence++;
   jobs = jobs.filter((job) => job.id !== id);
+  afterJobDeleted(id);
   jobsTag = "";
   loadFailure = "";
   dialog.close();
@@ -807,6 +831,7 @@ $("#current-month").addEventListener("click", () => {
   agendaDay = today;
   renderCalendar();
 });
+initFeatures();
 window.addEventListener("hashchange", updatePage);
 window.addEventListener("focus", () => { if (!mutationPending) refresh(true); });
 setInterval(() => { if (!document.hidden && !mutationPending) refresh(true); }, 45000);

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f9fc">
+  <meta name="description" content="Orilab klinik portalı: laboratuvara iş gönderin, üretimi canlı takip edin.">
+  <title>Orilab Klinik</title>
+  <link rel="icon" href="./icon.svg?v=orilab" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-41">
+  <link rel="stylesheet" href="./live.css?v=orilab-41">
+  <link rel="stylesheet" href="./klinik.css?v=orilab-41">
+  <script src="./platform.js?v=orilab-41" defer></script>
+  <script src="./live.js?v=orilab-41" defer></script>
+  <script src="./klinik.js?v=orilab-41" defer></script>
+</head>
+<body class="clinic-app">
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+      <a class="brand" href="#ozet">
+        <img class="brand-mark" src="./icon.svg?v=orilab" width="42" height="42" alt="">
+        <span><strong>Orilab</strong><small>Klinik portalı</small></span>
+      </a>
+      <nav class="side-nav" aria-label="Klinik menüsü">
+        <a href="#ozet" data-page="ozet"><span data-k="grid"></span>Genel bakış</a>
+        <a href="#yeni" data-page="yeni"><span data-k="plus"></span>Yeni iş gönder</a>
+        <a href="#isler" data-page="isler"><span data-k="list"></span>İşlerim</a>
+        <a href="#bildirimler" data-page="bildirimler"><span data-k="bell"></span>Bildirimler <b class="nav-count" id="nav-count" hidden></b></a>
+        <a href="#hesap" data-page="hesap"><span data-k="user"></span>Hesabım</a>
+      </nav>
+      <div class="side-user" id="side-user"></div>
+    </aside>
+    <button id="nav-overlay" class="nav-overlay" type="button" aria-label="Menüyü kapat" hidden></button>
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="top-left">
+          <button id="menu-toggle" class="icon-button mobile-menu" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sidebar"><span data-k="menu"></span></button>
+          <a class="mobile-brand" href="#ozet">Orilab</a>
+          <span class="top-crumb" id="clinic-name">Klinik</span><span class="crumb-divider" data-k="chevron"></span><span id="breadcrumb">Genel bakış</span>
+        </div>
+        <div class="top-right">
+          <span class="live-pill" title="Laboratuvardaki değişiklikler anında görünür"><i></i>Canlı</span>
+          <div class="bell-wrap">
+            <button class="icon-button bell" id="bell" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="bell-panel" aria-label="Bildirimler"><span data-k="bell"></span><b id="bell-count" hidden></b></button>
+            <div class="bell-panel" id="bell-panel" hidden>
+              <div class="bell-head"><strong>Bildirimler</strong><button type="button" class="text-button" id="read-all">Tümünü okundu say</button></div>
+              <div id="bell-list"></div>
+              <a class="bell-foot" href="#bildirimler">Tüm bildirimler</a>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog class="job-dialog clinic-dialog" id="detail" aria-labelledby="detail-title">
+    <div class="dialog-head"><h2 id="detail-title"></h2><button class="icon-button" type="button" data-close-detail aria-label="Kapat"><span data-k="x"></span></button></div>
+    <div class="dialog-body" id="detail-body"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

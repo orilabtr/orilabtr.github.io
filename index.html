@@ -8,8 +8,10 @@
   <title>Orilab — İş Takibi</title>
   <meta name="protez-api-origin" content="https://protez-is-takibi-7k4m.formalibex256.chatgpt.site">
   <link rel="icon" href="./icon.svg?v=orilab" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-12">
-  <script src="./app.js?v=orilab-12" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=orilab-41">
+  <script src="./platform.js?v=orilab-41" defer></script>
+  <script src="./features.js?v=orilab-41" defer></script>
+  <script src="./app.js?v=orilab-41" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -19,11 +21,20 @@
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
+        <span class="nav-group">Üretim</span>
         <a href="#panom" data-page="panom"><span data-icon="grid"></span>Genel bakış</a>
         <a href="#isler" data-page="isler"><span data-icon="clipboard"></span>İş takibi</a>
+        <a href="#pano" data-page="pano"><span data-fx="kanban"></span>Üretim panosu</a>
         <a href="#geciprova" data-page="geciprova"><span data-icon="clock"></span>Geçici provalar</a>
         <a href="#takvim" data-page="takvim"><span data-icon="calendar"></span>Teslimat takvimi</a>
         <a href="#arsiv" data-page="arsiv"><span data-icon="archive"></span>Tamamlanan işler</a>
+        <span class="nav-group">Yönetim</span>
+        <a href="#hekimler" data-page="hekimler"><span data-fx="users"></span>Hekimler</a>
+        <a href="#cari" data-page="cari"><span data-fx="wallet"></span>Cari &amp; tahsilat</a>
+        <a href="#fiyatlar" data-page="fiyatlar"><span data-fx="tag"></span>Fiyat listesi</a>
+        <a href="#raporlar" data-page="raporlar"><span data-fx="chart"></span>Raporlar</a>
+        <a href="#hesaplar" data-page="hesaplar"><span data-fx="key"></span>Klinik hesapları</a>
+        <a href="#ayarlar" data-page="ayarlar"><span data-fx="settings"></span>Ayarlar</a>
         <a class="guide-link" href="#kilavuz" data-page="kilavuz"><span data-icon="help"></span>Nasıl kullanılır?</a>
       </nav>
     </aside>
@@ -37,6 +48,14 @@
         </div>
         <div class="top-right">
           <span class="connection" id="connection" role="status"><i></i><span>Bağlanıyor</span></span>
+          <div class="bell-wrap" id="lab-bell-wrap" hidden>
+            <button class="icon-button bell" id="lab-bell" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="lab-bell-panel" aria-label="Bildirimler"><span data-fx="bell"></span><b id="lab-bell-count" hidden></b></button>
+            <div class="bell-panel" id="lab-bell-panel" hidden>
+              <div class="bell-head"><strong>Bildirimler</strong><button type="button" class="text-button" id="lab-read-all">Tümünü okundu say</button></div>
+              <div id="lab-bell-list"></div>
+            </div>
+          </div>
+          <div class="user-chip" id="user-chip" hidden></div>
         </div>
       </header>
       <main id="main">
@@ -96,6 +115,8 @@
             <div class="calendar-agenda"><h3 id="agenda-title"></h3><div id="agenda-list"></div></div>
           </section>
         </div>
+        <div id="dash-extra" class="dash-extra" hidden></div>
+        <div id="feature-panel" class="feature-panel" hidden></div>
         <section id="guide-panel" class="guide-grid" aria-label="Orilab kullanım rehberi" hidden>
           <article class="panel guide-card">
             <div class="guide-heading"><span class="panel-icon" data-icon="plus"></span><h2>Yeni iş kaydı açın</h2></div>
@@ -128,6 +149,12 @@
             <p><strong>CSV indir</strong> seçili görünümdeki işleri tablo olarak indirir. <strong>Yedek al</strong> bütün işleri ve aşama geçmişini içeren bir JSON dosyası oluşturur. Yedeği, erişimini kontrol ettiğiniz bir yerde saklayın.</p>
           </article>
           <article class="panel guide-card">
+            <div class="guide-heading"><span class="panel-icon" data-fx="wallet"></span><h2>Fiyat, cari hesap ve raporlar</h2></div>
+            <p><strong>Fiyat listesi</strong> bölümünde iş türlerine üye başı fiyat girin; isterseniz hekime özel fiyat tanımlayın. <strong>Hekimler</strong> bölümünden telefon ve iskonto ekleyin.</p>
+            <p>Teslim edilen işler hekimin cari hesabına borç olarak yazılır. <strong>Cari &amp; tahsilat</strong> bölümünde ödemeleri girip ekstre yazdırabilirsiniz. Bu veriler bu tarayıcıda saklanır; <strong>Ayarlar</strong> bölümünden yedek alın.</p>
+            <p><strong>Üretim panosu</strong> işleri aşama sütunlarında gösterir; kartı sürükleyin veya ok düğmesine basın. İş ayrıntısında diş şeması, iş emri yazdırma ve WhatsApp bildirimi bulunur.</p>
+          </article>
+          <article class="panel guide-card">
             <div class="guide-heading"><span class="panel-icon" data-icon="menu"></span><h2>Telefondan veya bilgisayardan açın</h2></div>
             <p>Telefon ekranında sol üstteki menü düğmesinden bölümler arasında geçin. Bilgisayarda aynı bölümler sol menüde görünür. İki cihazda da kaydı açıp değişiklikleri kaydederek güncelleyebilirsiniz.</p>
             <p>Bağlantı kesilirse formu açık tutun. Bağlantı geri geldiğinde kaydetmeyi tekrar deneyin. Aynı işi başka biri güncellediyse son sürümü açıp değişikliklerinizi ona göre girin.</p>
@@ -143,7 +170,7 @@
         <div id="job-edit-fields">
           <div class="form-grid">
             <label id="public-job-label">İş tanımı<input name="patientCode" maxlength="60" placeholder="Örn. Üst çene zirkon"></label>
-            <label>Klinik / Hekim<input name="clinic" maxlength="100" placeholder="Örn. Merkez Diş Kliniği"></label>
+            <label>Klinik / Hekim<input name="clinic" maxlength="100" list="clinic-options" autocomplete="off" placeholder="Örn. Merkez Diş Kliniği"></label>
             <label>İş türü<select name="type" id="type-select"></select></label>
             <label id="custom-type-label" hidden>İş türünü yazın<input name="customType" maxlength="80" placeholder="Örn. Gece plağı"></label>
             <label>Sorumlu teknisyen<input name="owner" maxlength="80" placeholder="Ad veya baş harfler"></label>
@@ -171,11 +198,21 @@
               <label>Giriş tarihi<input type="date" name="received"></label>
               <label>Diş numarası / Bölge<input name="teeth" maxlength="80" placeholder="Örn. 11–13 veya üst çene"></label>
               <label>Üye / Adet<input name="units" type="number" min="1" step="1" inputmode="numeric" placeholder="Örn. 3"></label>
-              <label>Renk<input name="shade" maxlength="30" placeholder="Örn. A2"></label>
+              <label>Renk<input name="shade" maxlength="30" placeholder="Örn. A2" list="shade-options"></label>
+            </div>
+            <button type="button" class="text-button tooth-toggle" id="tooth-toggle" aria-expanded="false" aria-controls="tooth-chart"><span data-icon="tooth"></span>Diş şemasından seç (FDI)</button>
+            <div class="tooth-chart" id="tooth-chart" hidden></div>
+            <div class="price-box">
+              <p id="price-preview" class="price-preview" aria-live="polite"></p>
+              <label>Bu iş için özel tutar (₺, opsiyonel)<input name="priceOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Boş bırakılırsa fiyat listesinden hesaplanır"></label>
             </div>
             <label class="notes">Hekim notları<textarea name="doctorNotes" rows="3" maxlength="1000" placeholder="Örn. Prova uygun."></textarea></label>
             <label class="notes">Üretim notları<textarea name="notes" rows="3" maxlength="1000" placeholder="Örn. A2 disk, kazıma sonrası kontrol"></textarea></label>
           </section>
+          <div class="job-tools" id="job-tools" hidden>
+            <button type="button" class="secondary" id="job-print"><span data-fx="printer"></span>İş emri yazdır</button>
+            <button type="button" class="secondary" id="job-whatsapp"><span data-fx="message"></span>Hekime WhatsApp ile bildir</button>
+          </div>
           <div class="record-meta" id="record-meta" hidden></div>
         </div>
         <section class="delete-confirmation" id="delete-confirmation" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-message" hidden>
@@ -197,6 +234,21 @@
       </div>
     </form>
   </dialog>
+  <dialog class="job-dialog side-dialog" id="side-dialog" aria-labelledby="side-title">
+    <form id="side-form" novalidate>
+      <div class="dialog-head"><h2 id="side-title"></h2><button class="icon-button" type="button" data-side-close aria-label="Kapat"><span data-icon="x"></span></button></div>
+      <div class="dialog-body" id="side-body"></div>
+      <p class="form-error side-error" id="side-error" role="alert" hidden></p>
+      <div class="dialog-footer">
+        <button type="button" class="secondary delete-job" id="side-delete" hidden>Sil</button>
+        <button type="button" class="secondary" data-side-close>Vazgeç</button>
+        <button type="submit" class="primary"><span data-icon="check"></span><span>Kaydet</span></button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="clinic-options"></datalist>
+  <datalist id="shade-options"><option value="BL1"><option value="BL2"><option value="A1"><option value="A2"><option value="A3"><option value="A3.5"><option value="A4"><option value="B1"><option value="B2"><option value="B3"><option value="C1"><option value="C2"><option value="D2"><option value="D3"></datalist>
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>

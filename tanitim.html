@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orilab · Diş protez laboratuvarı iş takip programı</title>
+<meta name="description" content="Orilab; diş protez laboratuvarları için iş emri, üretim panosu, prova, teslimat takvimi, hekim cari hesabı ve raporları tek ekranda toplayan web tabanlı iş takip uygulamasıdır.">
+<meta name="theme-color" content="#162b3a">
+<link rel="icon" href="./icon.svg?v=orilab" type="image/svg+xml">
+<style>
+:root{--navy:#162b3a;--navy2:#122532;--teal:#0a6658;--teal-h:#074f45;--mint:#84e7cf;--bg:#f7f9fc;--ink:#192b3a;--muted:#526875;--line:#e0e8ef;--r:16px;--sh:0 1px 2px rgba(18,37,50,.05),0 8px 24px rgba(18,37,50,.07)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.6;overflow-x:hidden}
+img,svg{display:block;max-width:100%}
+a{color:var(--teal)}
+h1,h2,h3{line-height:1.2;margin:0 0 .5em;letter-spacing:-.01em}
+p{margin:0 0 1em}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--navy);color:#fff;padding:8px 14px;border-radius:8px;z-index:100}
+.skip:focus{left:8px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid transparent;transition:background .2s,color .2s,border-color .2s,transform .2s;white-space:nowrap}
+.btn-p{background:var(--teal);color:#fff}
+.btn-p:hover{background:var(--teal-h)}
+.btn-o{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn-o:hover{border-color:var(--teal);color:var(--teal)}
+.btn-m{background:var(--mint);color:var(--navy2)}
+.btn-m:hover{background:#a3efdc}
+.btn-g{color:#fff;border-color:rgba(255,255,255,.35)}
+.btn-g:hover{background:rgba(255,255,255,.1)}
+.btn:hover{transform:translateY(-1px)}
+/* header */
+header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.9);backdrop-filter:saturate(180%) blur(10px);-webkit-backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:24px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:var(--navy);text-decoration:none}
+.brand img{width:34px;height:34px;border-radius:9px}
+.menu{display:flex;gap:4px;list-style:none;margin:0 auto 0 16px;padding:0}
+.menu a{display:block;padding:8px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.menu a:hover{color:var(--ink);background:var(--bg)}
+.nav-cta{display:flex;gap:8px}
+.nav-cta .btn{min-height:40px;padding:8px 16px;font-size:14px}
+.burger{display:none;margin-left:auto;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;align-items:center;justify-content:center}
+/* hero */
+.hero{position:relative;background:radial-gradient(900px 480px at 85% -10%,rgba(132,231,207,.35),transparent 60%),radial-gradient(700px 400px at -10% 20%,rgba(10,102,88,.1),transparent 60%),var(--bg);padding:72px 0 80px;overflow:hidden}
+.hero-g{display:grid;grid-template-columns:1fr 1.1fr;gap:48px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--teal);font-weight:600;font-size:13px;margin-bottom:20px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 4px rgba(10,102,88,.15)}
+.hero h1{font-size:clamp(32px,5vw,52px);font-weight:800;color:var(--navy)}
+.hero h1 em{font-style:normal;color:var(--teal)}
+.lead{font-size:clamp(16px,1.6vw,19px);color:var(--muted);max-width:560px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 18px}
+.ctas .btn{min-height:50px;padding:12px 24px;font-size:16px}
+.note{font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;padding:0;margin:0}
+.note li{display:flex;align-items:center;gap:6px}
+.note .ico{width:16px;height:16px;color:var(--teal)}
+/* mock */
+.mock{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 60px -20px rgba(18,37,50,.28),0 2px 6px rgba(18,37,50,.06);overflow:hidden;font-size:12px;min-width:0}
+.mock-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--navy);color:#cfe0ea}
+.mock-bar b{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.25)}
+.mock-bar span{margin-left:10px;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mock-in{padding:14px;background:var(--bg)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.kpi small{display:block;color:var(--muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi strong{font-size:18px;color:var(--navy)}
+.kpi.t strong{color:var(--teal)}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.col{background:#eef3f7;border-radius:10px;padding:8px;min-width:0}
+.col h4{margin:0 0 6px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.04em}
+.job{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin-bottom:6px;box-shadow:0 1px 2px rgba(18,37,50,.05)}
+.job:last-child{margin-bottom:0}
+.job p{margin:0 0 4px;font-weight:600;color:var(--ink);font-size:11.5px;line-height:1.3}
+.job small{display:block;color:var(--muted);font-size:10.5px;margin-bottom:5px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700}
+.p1{background:#e6f4f1;color:var(--teal)}
+.p2{background:#fff3df;color:#8a5300}
+.p3{background:#e8eefc;color:#2f4fa8}
+.p4{background:#fde9ec;color:#a12a3d}
+.job.drag{transform:rotate(-2deg);box-shadow:0 8px 18px rgba(18,37,50,.18);border-color:var(--mint)}
+/* strip */
+.strip{background:var(--navy);color:#fff}
+.strip ul{list-style:none;margin:0;padding:28px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.strip li{display:flex;gap:14px;align-items:flex-start}
+.strip .ico{color:var(--mint);flex:none;width:26px;height:26px;margin-top:2px}
+.strip strong{display:block;font-size:16px}
+.strip span{color:#b9cdd9;font-size:14px}
+/* sections */
+section{scroll-margin-top:76px}
+.sec{padding:88px 0}
+.sec.alt{background:var(--bg)}
+.head{text-align:center;max-width:680px;margin:0 auto 48px}
+.head .tag{display:inline-block;color:var(--teal);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.head h2{font-size:clamp(26px,3.4vw,38px);color:var(--navy)}
+.head p{color:var(--muted);font-size:17px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--sh);transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);border-color:#c8d8e3;box-shadow:0 2px 4px rgba(18,37,50,.05),0 16px 32px rgba(18,37,50,.1)}
+.card h3{font-size:17px;color:var(--navy);margin-bottom:6px}
+.card p{color:var(--muted);font-size:15px;margin:0}
+.fi{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#e6f6f2,#d3f3ea);color:var(--teal);margin-bottom:16px}
+/* steps */
+.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;counter-reset:s}
+.steps li{position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--sh);counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--mint);font-weight:800;margin-bottom:14px}
+.steps h3{font-size:17px;color:var(--navy)}
+.steps p{color:var(--muted);font-size:15px;margin:0}
+/* flow */
+.flow{margin-top:56px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--sh)}
+.flow h3{font-size:18px;color:var(--navy);margin-bottom:4px}
+.flow > p{color:var(--muted);font-size:15px}
+.stages{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-wrap:wrap;gap:10px 0;align-items:center}
+.stages li{display:flex;align-items:center}
+.stages span{padding:9px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:14px;color:var(--ink)}
+.stages li:not(:last-child)::after{content:"";width:22px;height:2px;background:linear-gradient(90deg,var(--teal),var(--mint));margin:0 4px}
+.stages li:first-child span{background:var(--navy);color:#fff;border-color:var(--navy)}
+.stages li:last-child span{background:var(--teal);color:#fff;border-color:var(--teal)}
+.stages li.pv span{background:#fff3df;border-color:#f3d9a6;color:#7a4a00}
+/* modules */
+.mod{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+.mod h3{font-size:20px;color:var(--navy)}
+.mod > div > p{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:16px 0 0}
+.chips li{padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink);box-shadow:0 1px 2px rgba(18,37,50,.04)}
+.chips li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mint);margin-right:8px;vertical-align:1px}
+.checks{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:12px}
+.checks li{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.checks .ico{color:var(--teal);flex:none;margin-top:1px}
+.checks b{display:block;color:var(--navy)}
+.checks span{color:var(--muted);font-size:14.5px}
+/* pricing */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch}
+.plan{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--sh);position:relative}
+.plan.hot{border:2px solid var(--teal);box-shadow:0 24px 48px -20px rgba(10,102,88,.35)}
+.plan .badge{position:absolute;top:-13px;left:28px;background:var(--teal);color:#fff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px}
+.plan h3{font-size:20px;color:var(--navy);margin-bottom:4px}
+.plan .for{color:var(--muted);font-size:14.5px;min-height:46px}
+.price{font-size:28px;font-weight:800;color:var(--navy);margin:8px 0 2px}
+.price-n{font-size:13px;color:var(--muted);margin-bottom:18px}
+.plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;font-size:15px}
+.plan li{display:flex;gap:10px;align-items:flex-start}
+.plan li .ico{width:18px;height:18px;color:var(--teal);flex:none;margin-top:3px}
+.plan .btn{margin-top:auto;width:100%}
+/* faq */
+.faq{max-width:820px;margin:0 auto;display:grid;gap:12px}
+.qa{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.qa h3{margin:0;font-size:16px}
+.qa button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:left;padding:18px 20px;background:none;border:0;font:inherit;font-weight:600;color:var(--navy);cursor:pointer;min-height:56px}
+.qa button:hover{background:var(--bg)}
+.qa button .ico{flex:none;transition:transform .25s;color:var(--teal)}
+.qa button[aria-expanded="true"] .ico{transform:rotate(45deg)}
+.qa .ans{padding:0 20px 18px;color:var(--muted);font-size:15.5px}
+.qa .ans p{margin:0}
+/* cta */
+.cta{padding:0 0 88px}
+.cta-box{background:radial-gradient(600px 300px at 90% 0%,rgba(132,231,207,.28),transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:24px;padding:56px 48px;display:flex;align-items:center;justify-content:space-between;gap:32px;flex-wrap:wrap}
+.cta-box h2{font-size:clamp(24px,3vw,34px);margin-bottom:8px}
+.cta-box p{color:#c3d5e0;margin:0;max-width:560px}
+.cta-box .ctas{margin:0}
+/* footer */
+footer{background:var(--navy2);color:#b9cdd9;padding:48px 0 28px;font-size:14.5px}
+.ft{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:32px}
+footer .brand{color:#fff;margin-bottom:12px}
+footer h2{font-size:14px;color:#fff;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+footer ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+footer a{color:#b9cdd9;text-decoration:none}
+footer a:hover{color:var(--mint)}
+.copy{border-top:1px solid rgba(255,255,255,.1);margin-top:36px;padding-top:20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13.5px}
+/* responsive */
+@media (max-width:1020px){
+.menu,.nav-cta{display:none}
+.burger{display:inline-flex}
+.nav.open{flex-wrap:wrap;height:auto;padding:12px 0}
+.nav.open .burger{order:2}
+.nav.open .menu{display:flex;flex-direction:column;order:3;width:100%;margin:8px 0 0}
+.nav.open .menu a{padding:12px}
+.nav.open .nav-cta{display:flex;order:4;width:100%;flex-wrap:wrap;padding-bottom:6px}
+.nav.open .nav-cta .btn{flex:1 1 160px;min-height:44px}
+.hero-g{grid-template-columns:1fr}
+.grid{grid-template-columns:repeat(2,1fr)}
+.steps{grid-template-columns:repeat(2,1fr)}
+.strip ul{grid-template-columns:repeat(2,1fr)}
+.mod{grid-template-columns:1fr}
+.plans{grid-template-columns:1fr;max-width:520px;margin:0 auto}
+.plan .for{min-height:0}
+}
+@media (max-width:640px){
+.wrap{padding:0 16px}
+.hero{padding:44px 0 56px}
+.sec{padding:60px 0}
+.grid,.steps,.strip ul{grid-template-columns:1fr}
+.kpis{grid-template-columns:repeat(2,1fr)}
+.board{grid-template-columns:repeat(2,1fr)}
+.board .col:nth-child(3){display:none}
+.ctas .btn{flex:1 1 100%}
+.cta-box{padding:36px 22px}
+.ft{grid-template-columns:1fr}
+.flow{padding:20px}
+.stages{flex-direction:column;align-items:stretch}
+.stages li{flex-direction:column;align-items:stretch}
+.stages span{text-align:center}
+.stages li:not(:last-child)::after{width:2px;height:14px;margin:2px auto;background:linear-gradient(180deg,var(--teal),var(--mint))}
+}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{transition:none!important;animation:none!important}
+.btn:hover,.card:hover{transform:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/><rect x="4.5" y="7" width="3" height="3" rx=".6"/><rect x="10.5" y="11" width="3" height="3" rx=".6"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0M15 9h3M15 13h3"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z"/><path d="M4 7l11-3v3M16 13.5h.01"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+<symbol id="i-tooth" viewBox="0 0 24 24"><path d="M7 3c-2.2 0-4 1.8-4 4.4 0 3 1.4 4.3 2 7.1.5 2.5.9 6.5 2.6 6.5 1.6 0 1.6-5.2 4.4-5.2s2.8 5.2 4.4 5.2c1.7 0 2.1-4 2.6-6.5.6-2.8 2-4.1 2-7.1C21 4.8 19.2 3 17 3c-2 0-3 1.2-5 1.2S9 3 7 3Z"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19l-4 1Z"/><path d="M9 10.5c.4 1.6 1.9 3.1 3.5 3.5l1.2-1.1 1.8.8-.4 1.6c-3.4.2-7-3.4-6.8-6.8l1.6-.4.8 1.8L9 10.5Z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6M5 11.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6l1-8Z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+<a class="skip" href="#main">İçeriğe geç</a>
+
+<header class="top">
+<div class="wrap nav" id="nav">
+<a class="brand" href="#top" aria-label="Orilab ana sayfa"><img src="./icon.svg" alt="" width="34" height="34">Orilab</a>
+<button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menüyü aç"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+<nav aria-label="Ana menü"><ul class="menu" id="menu">
+<li><a href="#ozellikler">Özellikler</a></li>
+<li><a href="#nasil">Nasıl çalışır</a></li>
+<li><a href="#moduller">Modüller</a></li>
+<li><a href="#fiyatlar">Fiyatlar</a></li>
+<li><a href="#sss">SSS</a></li>
+</ul></nav>
+<div class="nav-cta">
+<a class="btn btn-o" href="./giris.html">Giriş yap</a>
+<a class="btn btn-p" href="./giris.html">Giriş yap</a>
+</div>
+</div>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-labelledby="h-hero">
+<div class="wrap hero-g">
+<div>
+<span class="eyebrow"><i aria-hidden="true"></i>Diş protez laboratuvarları için</span>
+<h1 id="h-hero">Ölçü kabulden teslimata, <em>tüm iş emirleri tek ekranda.</em></h1>
+<p class="lead">Orilab; laboratuvarınızdaki her işi, provayı, teslim tarihini ve hekim cari hesabını aynı yerde tutar. Defter, Excel ve WhatsApp notları arasında kaybolmadan hangi işin hangi aşamada olduğunu bir bakışta görün.</p>
+<div class="ctas">
+<a class="btn btn-p" href="./giris.html">Giriş yap</a>
+<a class="btn btn-o" href="#ozellikler">Özellikleri incele</a>
+</div>
+<ul class="note">
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Kurulum gerektirmez</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Telefon, tablet ve bilgisayarda</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Kliniklere özel giriş</li>
+</ul>
+</div>
+
+<div class="mock" role="img" aria-label="Orilab kontrol paneli örneği: günlük metrikler ve iş emirlerini aşamalara göre gösteren üretim panosu">
+<div class="mock-bar" aria-hidden="true"><b></b><b></b><b></b><span>Orilab · Üretim panosu</span></div>
+<div class="mock-in" aria-hidden="true">
+<div class="kpis">
+<div class="kpi"><small>Açık iş</small><strong>24</strong></div>
+<div class="kpi t"><small>Bugün teslim</small><strong>6</strong></div>
+<div class="kpi"><small>Provada</small><strong>5</strong></div>
+<div class="kpi"><small>Geciken</small><strong style="color:#a12a3d">1</strong></div>
+</div>
+<div class="board">
+<div class="col"><h4>Tasarım <span>3</span></h4>
+<div class="job"><p>E.max kron · 1 üye</p><small>Dt. A. Yılmaz · #21</small><span class="pill p3">Tasarım</span></div>
+<div class="job"><p>İmplant üstü zirkon · 4 üye</p><small>Dt. S. Kaya · #14-17</small><span class="pill p3">Tasarım</span></div>
+</div>
+<div class="col"><h4>Prova <span>2</span></h4>
+<div class="job drag"><p>Zirkonyum köprü · 3 üye</p><small>Dt. M. Demir · #34-36</small><span class="pill p2">Prova</span></div>
+<div class="job"><p>Total protez · üst</p><small>Dt. E. Arslan</small><span class="pill p2">Dişli prova</span></div>
+</div>
+<div class="col"><h4>Teslime hazır <span>2</span></h4>
+<div class="job"><p>Metal destekli porselen · 2 üye</p><small>Dt. B. Çelik · #11-12</small><span class="pill p1">Bugün</span></div>
+<div class="job"><p>Gece plağı · alt</p><small>Dt. C. Öztürk</small><span class="pill p4">Acil</span></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<div class="strip">
+<ul class="wrap">
+<li><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><div><strong>Tek bakışta durum</strong><span>Her iş hangi aşamada, kimde, ne zaman teslim.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg><div><strong>Teslim tarihi kaçmaz</strong><span>Bugün, yarın ve geciken işler ayrı listelenir.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg><div><strong>Cari hesap net</strong><span>Hekim bazında borç, tahsilat ve ekstre.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><div><strong>Dakikalar içinde başla</strong><span>Tarayıcıdan açın, ilk işinizi hemen girin.</span></div></li>
+</ul>
+</div>
+
+<section class="sec" id="ozellikler" aria-labelledby="h-feat">
+<div class="wrap">
+<div class="head"><span class="tag">Özellikler</span><h2 id="h-feat">Laboratuvarın günlük işi için gereken her şey</h2><p>Protez laboratuvarının iş akışına göre tasarlandı; genel amaçlı bir proje aracı değil.</p></div>
+<div class="grid">
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg></div><h3>İş emri takibi &amp; aşamalar</h3><p>Hekim, hasta, iş türü, diş numaraları, renk ve teslim tarihiyle iş emri açın; her aşama değişikliği kayda geçsin.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-board"/></svg></div><h3>Üretim panosu</h3><p>Kanban görünümünde işleri sürükle-bırak ile bir sonraki aşamaya taşıyın; darboğazları anında görün.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg></div><h3>Geçici prova akışı</h3><p>Provaya giden ve dönen işleri ayrı takip edin; hekimden gelen revizyon notları işin üzerinde kalsın.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg></div><h3>Teslimat takvimi</h3><p>Günlük ve haftalık teslim planı; acil ve geciken işler renkle öne çıkar.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></div><h3>Hekim / klinik kartları</h3><p>İletişim bilgileri, geçmiş işler, açık bakiye ve hekime özel notlar tek kartta.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg></div><h3>Cari hesap &amp; tahsilat</h3><p>Teslim edilen işler otomatik borçlanır; nakit, havale ve kart tahsilatlarını işleyin, bakiyeyi izleyin.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg></div><h3>Fiyat listesi</h3><p>İş türü bazında liste fiyatı, hekime özel fiyat ve iskonto oranı; tutarlar iş emrinde kendiliğinden hesaplanır.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Raporlar</h3><p>Dönemsel ciro, iş türü dağılımı, hekim ve teknisyen bazında üretim raporları.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-tooth"/></svg></div><h3>FDI diş şeması</h3><p>Dişleri şema üzerinden tıklayarak seçin; üye sayısı ve köprü bilgisi hatasız aktarılsın.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg></div><h3>İş emri &amp; ekstre yazdırma</h3><p>İşle birlikte gidecek iş emri formunu ve hekim ekstresini düzenli bir çıktıyla yazdırın.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg></div><h3>WhatsApp ile hekime bildirim</h3><p>“İşiniz provaya hazır” veya “bugün teslim” mesajını hazır metinle tek dokunuşta gönderin.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg></div><h3>Mobil uyumlu</h3><p>Tezgâhta telefondan aşama güncelleyin, ofiste bilgisayardan raporlara bakın.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg></div><h3>CSV / JSON yedek</h3><p>Verilerinizi istediğiniz an dışa aktarın; Excel’de açın veya yedekten geri yükleyin.</p></article>
+</div>
+</div>
+</section>
+
+<section class="sec alt" id="nasil" aria-labelledby="h-how">
+<div class="wrap">
+<div class="head"><span class="tag">Nasıl çalışır</span><h2 id="h-how">Dört adımda düzenli bir laboratuvar</h2><p>Mevcut çalışma şeklinizi değiştirmeden, sadece kâğıdı ve dağınık notları ortadan kaldırır.</p></div>
+<ol class="steps">
+<li><h3>İşi kaydet</h3><p>Ölçü geldiğinde hekimi, iş türünü, dişleri ve teslim tarihini girin. Fiyat listeden gelir.</p></li>
+<li><h3>Aşamaları güncelle</h3><p>İş tasarımdan üretime ilerledikçe panoda sürükleyin; ekip güncel durumu görür.</p></li>
+<li><h3>Prova ve teslimi planla</h3><p>Prova ve teslim günlerini takvimde görün, hekime WhatsApp ile haber verin.</p></li>
+<li><h3>Cari hesabı kapat</h3><p>Teslim edilen iş hekim hesabına yansır; tahsilatı girin, ekstreyi yazdırın.</p></li>
+</ol>
+<div class="flow">
+<h3>Tipik iş akışı</h3>
+<p>Aşamalar laboratuvarınıza göre özelleştirilebilir; aşağıdaki sıra varsayılan örnektir.</p>
+<ol class="stages">
+<li><span>İş kabul</span></li>
+<li><span>Tasarım</span></li>
+<li class="pv"><span>Geçici / Prova</span></li>
+<li><span>Kazıma</span></li>
+<li><span>Üretim</span></li>
+<li><span>Teslime hazır</span></li>
+<li><span>Teslim edildi</span></li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="sec" id="moduller" aria-labelledby="h-mod">
+<div class="wrap">
+<div class="head"><span class="tag">Modüller</span><h2 id="h-mod">Tüm iş türleri, tek sistem</h2><p>Sabit protezden hareketliye, implant üstü çalışmalardan tamire kadar laboratuvarınızın yaptığı her işi kaydedin.</p></div>
+<div class="mod">
+<div>
+<h3>Desteklenen iş türleri</h3>
+<p>İş türleri fiyat listesine bağlıdır; kendi türlerinizi ekleyebilir, isimlerini değiştirebilirsiniz.</p>
+<ul class="chips">
+<li>Zirkonyum</li><li>Metal destekli porselen</li><li>E.max</li><li>İmplant üstü zirkon</li><li>İmplant üstü hibrit</li><li>Total protez</li><li>Bölümlü protez</li><li>Maryland</li><li>Geçici</li><li>Gece plağı</li><li>Tamir / Besleme</li>
+</ul>
+</div>
+<div>
+<h3>Uygulamadaki ana modüller</h3>
+<ul class="checks">
+<li><svg class="ico" aria-hidden="true"><use href="#i-board"/></svg><div><b>İş emirleri &amp; üretim panosu</b><span>Liste, kanban ve takvim görünümleri.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg><div><b>Hekimler &amp; klinikler</b><span>Kartlar, özel fiyatlar ve iletişim.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg><div><b>Cari &amp; tahsilat</b><span>Bakiye, ödeme kaydı ve ekstre.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><div><b>Raporlar</b><span>Ciro, iş türü, hekim ve teknisyen kırılımı.</span></div></li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><div><b>Ayarlar &amp; yedek</b><span>Aşamalar, fiyat listesi, CSV/JSON dışa aktarım.</span></div></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="sec alt" id="fiyatlar" aria-labelledby="h-price">
+<div class="wrap">
+<div class="head"><span class="tag">Fiyatlar</span><h2 id="h-price">Laboratuvarınızın büyüklüğüne göre</h2><p>Fiyatlandırma çok yakında açıklanacak. Bilgi için laboratuvarımızla iletişime geçin.</p></div>
+<div class="plans">
+<article class="plan">
+<h3>Başlangıç</h3>
+<p class="for">Tek teknisyenli veya yeni kurulan laboratuvarlar için.</p>
+<p class="price">Yakında</p><p class="price-n">Fiyat bilgisi henüz açıklanmadı</p>
+<ul>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>İş emri ve aşama takibi</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Üretim panosu ve takvim</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Hekim kartları ve cari</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>CSV / JSON yedek</li>
+</ul>
+<a class="btn btn-o" href="./giris.html">Giriş yap</a>
+</article>
+<article class="plan hot">
+<span class="badge">Önerilen</span>
+<h3>Laboratuvar</h3>
+<p class="for">Ekip halinde çalışan, düzenli hekim portföyü olan laboratuvarlar için.</p>
+<p class="price">Yakında</p><p class="price-n">Fiyat bilgisi henüz açıklanmadı</p>
+<ul>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Başlangıç’taki her şey</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Hekime özel fiyat ve iskonto</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Teknisyen ve hekim raporları</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>WhatsApp bildirim şablonları</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>İş emri ve ekstre yazdırma</li>
+</ul>
+<a class="btn btn-p" href="./giris.html">Giriş yap</a>
+</article>
+<article class="plan">
+<h3>Kurumsal</h3>
+<p class="for">Birden fazla şubesi veya özel ihtiyaçları olan laboratuvarlar için.</p>
+<p class="price">Teklif alın</p><p class="price-n">İhtiyaca göre fiyatlandırılır</p>
+<ul>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Laboratuvar paketindeki her şey</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Özel aşama ve iş türü kurgusu</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Veri aktarımı desteği</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Öncelikli destek</li>
+</ul>
+<a class="btn btn-o" href="./giris.html">Giriş yap</a>
+</article>
+</div>
+</div>
+</section>
+
+<section class="sec" id="sss" aria-labelledby="h-faq">
+<div class="wrap">
+<div class="head"><span class="tag">SSS</span><h2 id="h-faq">Sık sorulan sorular</h2></div>
+<div class="faq">
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a1" id="q1">Verilerim nerede saklanıyor?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a1" role="region" aria-labelledby="q1" hidden><p>İş kayıtlarınız laboratuvarınızın uygulama sunucusunda saklanır ve tüm cihazlarınızda aynı güncel liste görünür. Fiyat listesi, hekim kartları ve tahsilatlar ise kullandığınız tarayıcıda tutulur; Ayarlar bölümünden yedeğini alıp başka cihaza taşıyabilirsiniz. İşleri dilediğiniz an CSV veya JSON olarak dışa aktarabilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a2" id="q2">Telefondan kullanabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a2" role="region" aria-labelledby="q2" hidden><p>Evet. Orilab mobil uyumludur; telefon veya tabletin tarayıcısından açıp aşama güncelleyebilir, teslim listesine bakabilir, hekime WhatsApp mesajı gönderebilirsiniz. Ana ekrana kısayol olarak da ekleyebilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a3" id="q3">Ekibimle birlikte kullanabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a3" role="region" aria-labelledby="q3" hidden><p>Evet. Ekipteki herkes aynı iş listesini kendi cihazından görür; işlere teknisyen atayabilir, raporları teknisyen bazında izleyebilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a4" id="q4">Yedek nasıl alınır?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a4" role="region" aria-labelledby="q4" hidden><p>Ayarlar bölümünden tek tıkla JSON yedeği indirebilir, iş ve cari listelerini CSV olarak Excel’e aktarabilirsiniz. JSON yedeğini başka bir cihaza geri yükleyerek verilerinizi taşıyabilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a5" id="q5">Ücretsiz deneyebilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a5" role="region" aria-labelledby="q5" hidden><p>Evet. “Giriş yap” bağlantısı örnek verilerle dolu bir laboratuvar açar; kayıt veya kart bilgisi gerekmez. Hazır olduğunuzda kendi verilerinizle başlayabilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a6" id="q6">İş emri ve ekstre yazdırabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a6" role="region" aria-labelledby="q6" hidden><p>Evet. Her iş emri için işle birlikte gönderilecek bir form, her hekim için de dönemsel cari ekstre yazdırabilir veya PDF olarak kaydedebilirsiniz.</p></div></div>
+</div>
+</div>
+</section>
+
+<section class="cta" aria-labelledby="h-cta">
+<div class="wrap">
+<div class="cta-box">
+<div><h2 id="h-cta">Laboratuvarınızı bugün düzene sokun</h2><p>Laboratuvarımızın size verdiği e-posta ve şifreyle giriş yapın; işlerinizi gönderin ve üretimi canlı takip edin.</p></div>
+<div class="ctas">
+<a class="btn btn-m" href="./giris.html">Giriş yap</a>
+<a class="btn btn-g" href="./giris.html">Giriş yap</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<div class="ft">
+<div>
+<a class="brand" href="#top"><img src="./icon.svg" alt="" width="34" height="34">Orilab</a>
+<p>Diş protez laboratuvarları için web tabanlı iş emri, üretim ve cari hesap takip uygulaması.</p>
+</div>
+<div><h2>Ürün</h2><ul><li><a href="#ozellikler">Özellikler</a></li><li><a href="#nasil">Nasıl çalışır</a></li><li><a href="#moduller">Modüller</a></li><li><a href="#fiyatlar">Fiyatlar</a></li></ul></div>
+<div><h2>Başlayın</h2><ul><li><a href="./giris.html">Giriş yap</a></li><li><a href="./giris.html">Giriş yap</a></li><li><a href="#sss">Sık sorulan sorular</a></li></ul></div>
+</div>
+<div class="copy"><span>© <span id="yr">2026</span> Orilab. Tüm hakları saklıdır.</span><span>Diş protez laboratuvarı iş takip programı</span></div>
+</div>
+</footer>
+
+<script>
+(function(){
+var nav=document.getElementById('nav'),b=nav.querySelector('.burger');
+b.addEventListener('click',function(){var o=nav.classList.toggle('open');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'Menüyü kapat':'Menüyü aç');});
+nav.querySelectorAll('.menu a,.nav-cta a').forEach(function(a){a.addEventListener('click',function(){nav.classList.remove('open');b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Menüyü aç');});});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&nav.classList.contains('open')){nav.classList.remove('open');b.setAttribute('aria-expanded','false');b.focus();}});
+document.querySelectorAll('.qa button').forEach(function(q){q.addEventListener('click',function(){var o=q.getAttribute('aria-expanded')==='true';q.setAttribute('aria-expanded',!o);document.getElementById(q.getAttribute('aria-controls')).hidden=o;});});
+document.getElementById('yr').textContent=new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

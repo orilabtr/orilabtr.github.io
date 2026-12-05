@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122532">
+  <meta name="description" content="Orilab laboratuvar ve klinik girişi.">
+  <title>Orilab Giriş</title>
+  <link rel="icon" href="./icon.svg?v=orilab" type="image/svg+xml">
+  <style>
+    :root { --ink:#192b3a; --muted:#526875; --border:#dbe5ec; --paper:#fff; --canvas:#f4f7fa; --teal:#0a6658; --teal-dark:#074f45; --mint:#84e7cf; --navy:#122532; --err:#a1322b;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: var(--canvas); }
+    a { color: var(--teal); }
+    button, input, select { font: inherit; }
+    :focus-visible { outline: 3px solid #229e8d; outline-offset: 2px; }
+    .wrap { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+    .side { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 40px clamp(24px, 5vw, 64px);
+      color: #d9e6ec; background: radial-gradient(120% 80% at 0% 0%, #1d4a4d 0%, transparent 60%), linear-gradient(160deg, #162b3a 0%, #102230 100%); }
+    .side::after { content: ""; position: absolute; right: -120px; bottom: -120px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, #84e7cf33, transparent 65%); }
+    .brand { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; font-size: 24px; font-weight: 780; letter-spacing: -.04em; }
+    .brand img { width: 44px; height: 44px; border-radius: 12px; }
+    .side h1 { margin: 0; color: #fff; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.1; letter-spacing: -.04em; }
+    .side h1 em { font-style: normal; color: var(--mint); }
+    .side > div > p { margin: 14px 0 0; max-width: 460px; line-height: 1.6; color: #b9cbd4; }
+    .perks { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 14px; max-width: 470px; }
+    .perks li { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; }
+    .perks i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #ffffff12; color: var(--mint); font-style: normal; }
+    .perks svg { width: 19px; height: 19px; }
+    .perks b { display: block; color: #fff; font-size: 14px; }
+    .perks span { font-size: 13px; color: #a9bec9; line-height: 1.45; }
+    .side small { position: relative; z-index: 1; color: #8ea7b4; font-size: 12px; }
+    .main { display: flex; align-items: center; justify-content: center; padding: 32px 20px; }
+    .card { width: min(520px, 100%); padding: 28px; border: 1px solid var(--border); border-radius: 18px; background: var(--paper); box-shadow: 0 10px 40px #12253214; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 22px; border-radius: 12px; background: #eef3f6; }
+    .tabs button { min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+    .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #12253222; }
+    h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
+    .lead { margin: 6px 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    form { display: grid; gap: 14px; }
+    label { display: block; font-size: 13px; font-weight: 650; }
+    label .opt { color: var(--muted); font-weight: 450; }
+    input:not([type="checkbox"]):not([type="radio"]), select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; border: 1px solid #cad9e2; border-radius: 9px; background: #fbfcfd; color: var(--ink); font-size: 15px; }
+    input:focus, select:focus { border-color: #4fa696; outline: 3px solid #bfe6dd; }
+    input[aria-invalid="true"] { border-color: var(--err); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 0; padding: 0; margin: 0; }
+    .roles legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+    .role { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-weight: 450; }
+    .role input { position: absolute; opacity: 0; }
+    .role:has(input:checked) { border-color: var(--teal); background: #f1faf7; box-shadow: 0 0 0 3px #d4efe7; }
+    .role:has(input:focus-visible) { outline: 3px solid #229e8d; outline-offset: 2px; }
+    .role i { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: #e3f4ef; color: var(--teal); font-style: normal; }
+    .role svg { width: 19px; height: 19px; }
+    .role b { display: block; font-size: 14px; }
+    .role span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .pw { position: relative; }
+    .pw button { position: absolute; right: 6px; bottom: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: #eef3f6; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .meter { height: 5px; margin-top: 6px; border-radius: 9px; background: #e8eef2; overflow: hidden; }
+    .meter span { display: block; height: 100%; width: 0; transition: width .2s, background .2s; }
+    .hint { margin-top: 5px; color: var(--muted); font-size: 12px; font-weight: 450; }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 450; font-size: 13px; line-height: 1.45; }
+    .check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--teal); }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 1px solid transparent; border-radius: 10px; font-weight: 750; font-size: 15px; cursor: pointer; text-decoration: none; }
+    .btn-primary { background: var(--teal); color: #fff; box-shadow: 0 2px 6px #084e4433; }
+    .btn-primary:hover { background: var(--teal-dark); }
+    .btn-primary:disabled { opacity: .6; cursor: default; }
+    .btn-ghost { background: #fff; border-color: var(--border); color: var(--ink); }
+    .btn-ghost:hover { background: #f1f7f7; border-color: #b9d2d1; }
+    .error { padding: 10px 12px; border-radius: 9px; background: #fff1ee; color: var(--err); font-size: 13px; }
+    .ok { padding: 10px 12px; border-radius: 9px; background: #e9f7f2; color: #11594d; font-size: 13px; }
+    .divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; color: #8195a0; font-size: 12px; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+    .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .demo button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; min-height: 64px; border: 1px dashed #a9cfc6; border-radius: 12px; background: #f6fbf9; color: var(--ink); text-align: left; cursor: pointer; }
+    .demo button:hover { background: #e9f6f2; }
+    .demo b { font-size: 14px; }
+    .demo span { color: var(--muted); font-size: 12px; }
+    .note { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .top-link { display: inline-flex; margin-bottom: 14px; font-size: 13px; font-weight: 650; text-decoration: none; }
+    .steps { display: flex; gap: 6px; margin-bottom: 4px; }
+    .steps span { flex: 1; height: 4px; border-radius: 9px; background: #e3eaef; }
+    .steps span.on { background: var(--teal); }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: minmax(0, 1fr); }
+      .side { padding: 24px 16px 28px; }
+      .side .perks, .side small { display: none; }
+      .side h1 { font-size: 26px; }
+      .main { padding: 16px 16px 32px; align-items: flex-start; }
+      .card { padding: 20px 16px; }
+    }
+    @media (max-width: 460px) { .row, .roles, .demo { grid-template-columns: minmax(0, 1fr); } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="side">
+      <a class="brand" href="./tanitim.html"><img src="./icon.svg?v=orilab" alt="">Orilab</a>
+      <div>
+        <h1>Laboratuvar ve klinik <em>aynı ekranda.</em></h1>
+        <p>Klinikler iş gönderir, laboratuvar kabul eder. Her aşama değişikliği kliniğe anında bildirim olarak düşer.</p>
+        <ul class="perks">
+          <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h12m-5-6 6 6-6 6"/><path d="M20 4v16"/></svg></i><div><b>Klinikten iş emri</b><span>Diş şeması, renk ve teslim tarihiyle sipariş doğrudan laboratuvara düşer.</span></div></li>
+          <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3Z"/><path d="M12 14v3"/></svg></i><div><b>Canlı üretim takibi</b><span>Klinikler işlerinin hangi aşamada olduğunu anlık görür.</span></div></li>
+          <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i><div><b>Kapalı sistem</b><span>Yalnızca laboratuvarın açtığı hesaplar giriş yapabilir.</span></div></li>
+        </ul>
+      </div>
+      <small>Hesabınız yoksa laboratuvarınızla iletişime geçin.</small>
+    </aside>
+    <main class="main">
+      <div class="card">
+        <section id="panel-login">
+          <h2>Giriş yap</h2>
+          <p class="lead">Laboratuvarın size verdiği e-posta ve şifreyle giriş yapın.</p>
+          <form id="login-form" novalidate>
+            <label>E-posta<input name="email" type="email" autocomplete="username" required inputmode="email" placeholder="ornek@klinik.com"></label>
+            <label class="pw">Şifre<input name="password" type="password" autocomplete="current-password" required><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button></label>
+            <div class="between"><label class="check"><input type="checkbox" name="remember" checked>Beni hatırla</label><a href="#" id="forgot">Şifremi unuttum</a></div>
+            <p class="error" id="login-error" role="alert" hidden></p>
+            <p class="ok" id="login-ok" role="status" hidden></p>
+            <button class="btn btn-primary" type="submit">Giriş yap</button>
+          </form>
+        </section>
+
+        <section id="panel-setup" hidden>
+          <h2>İlk kurulum</h2>
+          <p class="lead">Laboratuvarınızı ve yönetici hesabınızı oluşturun. Bu ekran yalnızca bir kez görünür; klinik hesaplarını daha sonra uygulamanın içinden açarsınız. Eski sistemdeki iş kayıtlarınız otomatik olarak aktarılır.</p>
+          <form id="setup-form" novalidate>
+            <label>Laboratuvar adı<input name="orgName" required maxlength="100" autocomplete="organization" placeholder="Örn. Orilab Diş Laboratuvarı"></label>
+            <label>Ad soyad<input name="name" required maxlength="80" autocomplete="name"></label>
+            <div class="row">
+              <label>E-posta<input name="email" type="email" required autocomplete="username" inputmode="email"></label>
+              <label>Telefon <span class="opt">(opsiyonel)</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="16"></label>
+            </div>
+            <label class="pw">Şifre<input name="password" type="password" required minlength="8" autocomplete="new-password"><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button><span class="hint" style="display:block">En az 8 karakter; harf ve rakam içersin.</span></label>
+            <label>Şifre tekrar<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>
+            <p class="error" id="setup-error" role="alert" hidden></p>
+            <button class="btn btn-primary" type="submit">Laboratuvarı oluştur</button>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="./platform.js?v=orilab-41"></script>
+  <script>
+  "use strict";
+  (async () => {
+    const $ = (s) => document.querySelector(s);
+    const showErr = (el, msg) => { el.textContent = msg; el.hidden = !msg; };
+    const go = (s) => { location.href = s.user.role === "lab" ? "./index.html" : "./klinik.html"; };
+    const params = new URLSearchParams(location.search);
+    if (params.has("cikis")) { Platform.logout(); history.replaceState(null, "", location.pathname); }
+    try { await Platform.ready(); } catch (error) {
+      showErr($("#login-error"), "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip sayfayı yenileyin.");
+      return;
+    }
+    const existing = Platform.session();
+    if (existing) { go(existing); return; }
+
+    if (Platform.needsSetup()) { $("#panel-login").hidden = true; $("#panel-setup").hidden = false; }
+
+    document.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-toggle-pw]");
+      if (!t) return;
+      const input = t.parentElement.querySelector("input");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      t.textContent = show ? "Gizle" : "Göster";
+      t.setAttribute("aria-label", show ? "Şifreyi gizle" : "Şifreyi göster");
+    });
+
+    const loginForm = $("#login-form");
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = loginForm.elements;
+      showErr($("#login-error"), "");
+      if (!f.email.value.trim() || !f.password.value) return showErr($("#login-error"), "E-posta ve şifrenizi girin.");
+      try { go(await Platform.login(f.email.value, f.password.value, f.remember.checked)); }
+      catch (err) { showErr($("#login-error"), err.message); f.password.select(); }
+    });
+    $("#forgot").addEventListener("click", (e) => {
+      e.preventDefault();
+      const ok = $("#login-ok");
+      ok.textContent = "Şifrenizi laboratuvarınız yenileyebilir. Laboratuvarla iletişime geçin.";
+      ok.hidden = false;
+    });
+
+    const setup = $("#setup-form");
+    setup.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = setup.elements;
+      const err = $("#setup-error");
+      const fail = (field, msg) => { showErr(err, msg); field.focus(); };
+      if (f.orgName.value.trim().length < 2) return fail(f.orgName, "Laboratuvar adını girin.");
+      if (f.name.value.trim().length < 3) return fail(f.name, "Ad soyad girin.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) return fail(f.email, "Geçerli bir e-posta girin.");
+      if (f.password.value.length < 8 || !/\d/.test(f.password.value) || !/[a-zçğıöşü]/i.test(f.password.value)) return fail(f.password, "Şifre en az 8 karakter olmalı, harf ve rakam içermeli.");
+      if (f.password.value !== f.password2.value) return fail(f.password2, "Şifreler eşleşmiyor.");
+      try { go(await Platform.setupLab({ orgName: f.orgName.value, name: f.name.value, email: f.email.value, phone: f.phone.value, password: f.password.value })); }
+      catch (error) { showErr(err, error.message); }
+    });
+  })();
+  </script>
+</body>
+</html>
