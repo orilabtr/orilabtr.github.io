@@ -26,7 +26,7 @@ const Platform = (() => {
     hekim_onay: { label: "Hekim onayladı", short: "Onaylandı", anim: "check", group: "tasarim" },
     kazima: { label: "CAM frezede kazınıyor", short: "Kazıma", anim: "mill", group: "kazima", hours: 2 },
     sinter: { label: "Sinter fırınında", short: "Sinter", anim: "furnace", group: "sinter", hours: 13 },
-    uretim: { label: "Porselen ve bitim işlemleri", short: "Bitim", anim: "brush", group: "uretim" },
+    uretim: { label: "Son işlemler yapılıyor", short: "Son işlemler", anim: "brush", group: "uretim" },
     prova: { label: "Provaya gönderildi", short: "Prova", anim: "truck", group: "prova" },
     hazir: { label: "Teslime hazır", short: "Hazır", anim: "box", group: "hazir" },
     teslim: { label: "Teslim edildi", short: "Teslim", anim: "done", group: "teslim" },

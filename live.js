@@ -50,24 +50,25 @@ const Live = (() => {
       progress + (detail ? '<span class="live-detail">' + detail + "</span>" : "") + "</div></div>";
   }
 
-  /** Aşama zaman çizelgesi (talep → teslim). */
+  /** Aşama zaman çizelgesi: yalnızca laboratuvarın gerçekten geçtiği aşamalar,
+      ardından belirsiz ara ve en sonda bitim tarihi. Her iş türünün aşamaları farklı olabilir. */
   function timeline(job) {
-    const order = Platform.TIMELINE.map(([k]) => k);
-    const group = Platform.STAGES[job.status]?.group || job.status;
-    let currentIndex = order.indexOf(group);
-    if (["gecici", "prova"].includes(group) && currentIndex < 0) currentIndex = order.indexOf("tasarim");
-    if (group === "gecici") currentIndex = order.indexOf("tasarim");
-    const reached = new Map();
+    const short = (s) => (s === "talep" ? "Talep" : Platform.STAGES[s]?.short || s);
+    const steps = [];
     for (const h of job.history || []) {
-      const g = Platform.STAGES[h.status]?.group;
-      const idx = order.indexOf(g === "gecici" ? "tasarim" : g);
-      if (idx >= 0 && !reached.has(order[idx])) reached.set(order[idx], h.at);
+      const label = short(h.status);
+      if (steps.length && steps[steps.length - 1].label === label) continue;
+      steps.push({ label, at: h.at });
     }
-    return '<ol class="timeline">' + Platform.TIMELINE.map(([key, label], i) => {
-      const state = job.status === "teslim" || i < currentIndex ? "done" : i === currentIndex ? "current" : "todo";
-      const at = reached.get(key);
-      return '<li class="tl-' + state + '"><span class="tl-dot"></span><span class="tl-label">' + label + "</span></li>";
-    }).join("") + "</ol>";
+    if (!steps.length || steps[steps.length - 1].label !== short(job.status)) steps.push({ label: short(job.status) });
+    const finished = job.status === "teslim" || job.status === "red";
+    const day = (v) => { const d = new Date(v); return isNaN(d) ? "" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
+    const items = steps.map((s, i) => {
+      const state = i < steps.length - 1 || finished ? "done" : "current";
+      return '<li class="tl-' + state + '"><span class="tl-dot"></span><span class="tl-label">' + esc(s.label) + "</span>" + (s.at ? "<small>" + day(s.at) + "</small>" : "") + "</li>";
+    });
+    if (!finished) items.push('<li class="tl-end"><span class="tl-dot"></span><span class="tl-label">Bitim</span>' + (job.due ? "<small>" + day(job.due) + "</small>" : "") + "</li>");
+    return '<ol class="timeline" style="grid-template-columns:repeat(' + items.length + ',minmax(64px,1fr))">' + items.join("") + "</ol>";
   }
 
   /** Her saniye çalışan küçük güncelleyici: kalan süre, yüzde, sıcaklık. */

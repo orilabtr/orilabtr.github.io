@@ -186,6 +186,13 @@ td { border-top: 1px solid var(--line); font-size: 13px; }
 optgroup { font-weight: 700; color: var(--teal-dark); }
 optgroup option { font-weight: 400; color: var(--ink); }
 
+/* ---------- Aşama çizelgesi: belirsiz ara + bitim ---------- */
+.timeline { overflow-x: auto; }
+.timeline .tl-end::before { background: repeating-linear-gradient(90deg, #b8c8c4 0 6px, transparent 6px 11px); }
+.timeline .tl-end .tl-dot { border-style: dashed; border-color: #9fb5b0; background: #fff; }
+.timeline .tl-end .tl-label { color: var(--ink-2); font-weight: 700; }
+.timeline small { display: block; }
+
 /* ---------- Mobil ---------- */
 @media (max-width: 1210px) { .shell { grid-template-columns: 216px minmax(0, 1fr); } main, .topbar { padding-inline: 24px; } }
 @media (max-width: 720px) {

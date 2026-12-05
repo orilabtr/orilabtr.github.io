@@ -319,7 +319,11 @@ let boardQuery = "";
 function boardNext(status, job = {}) {
   if (temporaryStages.has(status) && temporaryNext[status]) return temporaryNext[status][0];
   if (status === "tasarim" && hasTemporary(job)) return "gecici";
-  const order = DEMO ? ["talep", "kabul", "tasarim", "kazima", "sinter", "uretim", "prova", "hazir", "teslim"] : ["kabul", "tasarim", "kazima", "uretim", "prova", "hazir", "teslim"];
+  // Her iş aynı yoldan geçmez: sinter yalnızca zirkonda, kazıma hareketli protez ve plaklarda yok.
+  const type = (job.type || "").toLocaleLowerCase("tr-TR");
+  const noMill = ["total protez", "bölümlü protez", "esnek protez", "tamir / besleme", "şeffaf plak / retainer", "beyazlatma plağı"].includes(type);
+  const order = (DEMO ? ["talep", "kabul", "tasarim", "kazima", "sinter", "uretim", "prova", "hazir", "teslim"] : ["kabul", "tasarim", "kazima", "uretim", "prova", "hazir", "teslim"])
+    .filter((s) => s === status || ((s !== "sinter" || !type || type.includes("zirkon")) && (s !== "kazima" || !noMill)));
   const index = order.indexOf(status);
   return index >= 0 && index < order.length - 1 ? order[index + 1] : null;
 }
