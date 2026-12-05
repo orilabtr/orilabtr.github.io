@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "orilab-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-24",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "orilab",
+      "database_id": "5397960d-ddb5-4e91-a9a6-9d1d1ce5d9c9",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://miracozdennis-max.github.io,http://localhost:8765,http://127.0.0.1:8765",
+    "LEGACY_BACKUP_URL": "https://protez-is-takibi-7k4m.formalibex256.chatgpt.site/api/backup"
+  }
+}

@@ -1,0 +1,534 @@
+/* Orilab API — Cloudflare Worker + D1.
+   Tek laboratuvar, laboratuvarın açtığı klinik hesapları, ortak iş kayıtları ve bildirimler.
+   Tarayıcıdaki platform.js bu API'yi çağırır; kurallar burada uygulanır. */
+
+const STAGES = new Set(["talep", "kabul", "tasarim", "gecici", "gecici_basildi", "gecici_prova", "gecici_goruldu", "gecici_duzeltme",
+  "hekim_onay", "kazima", "sinter", "uretim", "prova", "hazir", "teslim", "red"]);
+const STAGE_LABELS = {
+  talep: "Laboratuvar onayı bekliyor", kabul: "İş kabul edildi", tasarim: "Dijital tasarım yapılıyor", gecici: "Geçici hazırlanıyor",
+  gecici_basildi: "Geçici basıldı", gecici_prova: "Geçici provaya gönderildi", gecici_goruldu: "Geçici prova görüldü",
+  gecici_duzeltme: "Geçici düzeltiliyor", hekim_onay: "Hekim onayladı", kazima: "CAM frezede kazınıyor", sinter: "Sinter fırınında",
+  uretim: "Porselen ve bitim işlemleri", prova: "Provaya gönderildi", hazir: "Teslime hazır", teslim: "Teslim edildi", red: "Laboratuvar talebi reddetti"
+};
+const SESSION_DAYS = 30;
+const MAX_BODY = 600000;
+
+const now = () => new Date().toISOString();
+const uid = () => crypto.randomUUID();
+const norm = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
+const lower = (s) => norm(s).toLocaleLowerCase("tr-TR");
+const text = (v, max) => { const t = typeof v === "string" ? v.trim() : v == null ? "" : String(v); return t.slice(0, max); };
+
+class ApiError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+/* ---------- Şifre ---------- */
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256);
+  return hex(bits);
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function token() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return hex(b);
+}
+
+/* ---------- Veri erişimi ---------- */
+const parse = (row) => (row ? { ...JSON.parse(row.data), id: row.id } : null);
+
+class Store {
+  constructor(db) { this.db = db; this.pending = []; }
+  async orgs() { return (await this.db.prepare("SELECT id, data FROM orgs").all()).results.map(parse); }
+  async org(id) { return parse(await this.db.prepare("SELECT id, data FROM orgs WHERE id = ?").bind(id).first()); }
+  async labOrg() { return parse(await this.db.prepare("SELECT id, data FROM orgs WHERE type = 'lab' LIMIT 1").first()); }
+  async users() { return (await this.db.prepare("SELECT id, data FROM users").all()).results.map(parse); }
+  async user(id) { return parse(await this.db.prepare("SELECT id, data FROM users WHERE id = ?").bind(id).first()); }
+  async userByEmail(email) { return parse(await this.db.prepare("SELECT id, data FROM users WHERE email = ?").bind(lower(email)).first()); }
+  async job(id) {
+    const row = await this.db.prepare("SELECT id, data FROM jobs WHERE id = ?").bind(Number(id)).first();
+    return row ? { ...JSON.parse(row.data), id: row.id } : null;
+  }
+  async jobsWhere(col, value) {
+    return (await this.db.prepare("SELECT id, data FROM jobs WHERE " + col + " = ? ORDER BY id DESC").bind(value).all()).results.map(parse);
+  }
+  async notifications(orgId) {
+    return (await this.db.prepare("SELECT id, orgId, jobId, text, at, read FROM notifications WHERE orgId = ? ORDER BY at DESC LIMIT 200").bind(orgId).all())
+      .results.map((n) => ({ ...n, read: !!n.read }));
+  }
+  putOrg(o) {
+    const { id, ...data } = o;
+    this.pending.push(this.db.prepare("INSERT INTO orgs (id, type, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET type = excluded.type, data = excluded.data").bind(id, o.type, JSON.stringify(data)));
+  }
+  putUser(u) {
+    const { id, ...data } = u;
+    this.pending.push(this.db.prepare("INSERT INTO users (id, email, orgId, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, orgId = excluded.orgId, data = excluded.data")
+      .bind(id, lower(u.email), u.orgId, JSON.stringify(data)));
+  }
+  deleteUser(id) {
+    this.pending.push(this.db.prepare("DELETE FROM users WHERE id = ?").bind(id));
+    this.pending.push(this.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(id));
+  }
+  /** Yeni işi hemen ekler (kimlik numarası gerekir). */
+  async insertJob(j) {
+    const { id, ...data } = j;
+    const row = await this.db.prepare("INSERT INTO jobs (labId, clinicOrgId, legacyKey, version, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(legacyKey) DO NOTHING RETURNING id")
+      .bind(j.labId, j.clinicOrgId || null, j.legacyKey || null, j.version || 1, JSON.stringify(data)).first();
+    if (row) j.id = row.id;
+    return row ? j : null;
+  }
+  /** Sürüm kontrollü güncelleme; başka biri değiştirdiyse false döner. */
+  async updateJob(j, expectedVersion) {
+    const { id, ...data } = j;
+    const res = await this.db.prepare("UPDATE jobs SET labId = ?, clinicOrgId = ?, version = ?, data = ? WHERE id = ? AND version = ?")
+      .bind(j.labId, j.clinicOrgId || null, j.version, JSON.stringify(data), id, expectedVersion).run();
+    return res.meta.changes > 0;
+  }
+  linkJobs(clinicOrgId, clinicName, labId) {
+    this.pending.push(this.db.prepare(
+      "UPDATE jobs SET clinicOrgId = ?, data = json_set(data, '$.clinicOrgId', ?) WHERE labId = ? AND clinicOrgId IS NULL AND lower(trim(json_extract(data, '$.clinic'))) = lower(?)"
+    ).bind(clinicOrgId, clinicOrgId, labId, norm(clinicName)));
+  }
+  deleteJob(id) {
+    this.pending.push(this.db.prepare("DELETE FROM jobs WHERE id = ?").bind(id));
+    this.pending.push(this.db.prepare("DELETE FROM notifications WHERE jobId = ?").bind(id));
+  }
+  notify(orgId, jobId, message) {
+    this.pending.push(this.db.prepare("INSERT INTO notifications (id, orgId, jobId, text, at, read) VALUES (?, ?, ?, ?, ?, 0)").bind(uid(), orgId, jobId ?? null, message, now()));
+    this.pending.push(this.db.prepare("DELETE FROM notifications WHERE orgId = ? AND id NOT IN (SELECT id FROM notifications WHERE orgId = ? ORDER BY at DESC LIMIT 400)").bind(orgId, orgId));
+  }
+  markRead(orgId, id) {
+    if (id) this.pending.push(this.db.prepare("UPDATE notifications SET read = 1 WHERE orgId = ? AND (id = ? OR jobId = ?)").bind(orgId, String(id), Number(id) || -1));
+    else this.pending.push(this.db.prepare("UPDATE notifications SET read = 1 WHERE orgId = ?").bind(orgId));
+  }
+  async revision() { return (await this.db.prepare("SELECT value FROM meta WHERE key = 'revision'").first()).value; }
+  async commit() {
+    this.pending.push(this.db.prepare("UPDATE meta SET value = value + 1 WHERE key = 'revision'"));
+    await this.db.batch(this.pending);
+    this.pending = [];
+  }
+}
+
+/* ---------- Yardımcılar ---------- */
+const publicUser = (u) => ({ id: u.id, role: u.role, admin: !!u.admin, active: u.active !== false, name: u.name, email: u.email, phone: u.phone || "", orgId: u.orgId, createdAt: u.createdAt });
+const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], createdAt: o.createdAt });
+
+function stageMessage(j) {
+  const extra = j.status === "sinter" ? " (yaklaşık 13 saat)" : j.status === "hazir" ? ". Teslimat planlanıyor." : "";
+  return (j.patientCode || "İş") + " · " + (j.type || "") + ": " + (STAGE_LABELS[j.status] || j.status) + extra;
+}
+
+const JOB_FIELDS = { clinic: 100, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
+  material: 80, implant: 120, priority: 20, price: 20, priceNote: 200, impression: 40, files: 400, deliveryNote: 400, invoiceNo: 40, paid: 20 };
+
+/** Laboratuvar formundan gelen alanları temizler; bilinmeyen kısa alanları da korur. */
+function cleanJobInput(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new ApiError("İş kaydını kontrol edin.");
+  const out = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (["id", "labId", "clinicOrgId", "history", "version", "legacyKey", "source", "createdAt", "updatedAt", "submissionKey"].includes(k)) continue;
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
+    if (v === null || typeof v === "boolean") out[k] = v;
+    else if (typeof v === "number") out[k] = Number.isFinite(v) ? v : null;
+    else if (typeof v === "string") out[k] = text(v, JOB_FIELDS[k] || 500);
+    else if (Array.isArray(v) || typeof v === "object") { const s = JSON.stringify(v); if (s.length < 4000) out[k] = v; }
+  }
+  if (out.status != null && !STAGES.has(out.status)) throw new ApiError("Geçerli bir aşama seçin.");
+  if (out.units != null && out.units !== "") { const n = Number(out.units); out.units = Number.isSafeInteger(n) && n > 0 ? n : null; }
+  return out;
+}
+
+/* ---------- Oturum ---------- */
+async function authenticate(request, env, store) {
+  const header = request.headers.get("Authorization") || "";
+  const t = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!/^[0-9a-f]{64}$/.test(t)) throw new ApiError("Oturum süresi doldu. Yeniden giriş yapın.", 401);
+  const s = await env.DB.prepare("SELECT userId, expiresAt FROM sessions WHERE token = ?").bind(t).first();
+  if (!s || s.expiresAt < now()) throw new ApiError("Oturum süresi doldu. Yeniden giriş yapın.", 401);
+  const user = await store.user(s.userId);
+  if (!user || user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 401);
+  const org = await store.org(user.orgId);
+  if (!org) throw new ApiError("Hesabın kuruluşu bulunamadı.", 401);
+  // Kayan süre: her gün en fazla bir kez uzat
+  const renew = new Date(Date.now() + (SESSION_DAYS - 1) * 864e5).toISOString();
+  if (s.expiresAt < renew) await env.DB.prepare("UPDATE sessions SET expiresAt = ? WHERE token = ?").bind(new Date(Date.now() + SESSION_DAYS * 864e5).toISOString(), t).run();
+  return { user, org, token: t };
+}
+async function openSession(env, userId) {
+  const t = token();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expiresAt < ?").bind(now()),
+    env.DB.prepare("INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)").bind(t, userId, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString())
+  ]);
+  return t;
+}
+
+/* ---------- Kullanıcıya göre görünüm ---------- */
+async function stateFor(store, me) {
+  const { user, org } = me;
+  const revision = await store.revision();
+  if (user.role === "lab") {
+    const [orgs, users, jobs, notifications, labRow] = await Promise.all([store.orgs(), store.users(), store.jobsWhere("labId", org.id), store.notifications(org.id),
+      store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(org.id).first()]);
+    const labData = labRow ? { data: JSON.parse(labRow.data), updatedAt: labRow.updatedAt } : null;
+    return { revision, me: publicUser(user), org: publicOrg(org), orgs: orgs.map(publicOrg), users: users.map(publicUser), jobs, notifications, labData };
+  }
+  const labs = await Promise.all((org.labIds || []).map((id) => store.org(id)));
+  const [jobs, notifications] = await Promise.all([store.jobsWhere("clinicOrgId", org.id), store.notifications(org.id)]);
+  return { revision, me: publicUser(user), org: publicOrg(org), orgs: [publicOrg(org), ...labs.filter(Boolean).map(publicOrg)], users: [publicUser(user)], jobs, notifications };
+}
+
+/* ---------- İşlemler ---------- */
+function requireLab(me) {
+  if (me.user.role !== "lab") throw new ApiError("Bu işlem için laboratuvar hesabı gerekir.", 403);
+}
+
+async function importLegacy(store, lab, list) {
+  let added = 0;
+  const clinics = (await store.orgs()).filter((o) => o.type === "clinic");
+  for (const raw of Array.isArray(list) ? list.slice(0, 5000) : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const key = raw.submissionKey ? "legacy-" + String(raw.submissionKey).slice(0, 60) : "legacy-" + (raw.id ?? "") + "-" + (raw.updatedAt || raw.received || "");
+    let data;
+    try { data = cleanJobInput({ ...raw, status: STAGES.has(raw.status) ? raw.status : "kabul" }); } catch { continue; }
+    const clinic = clinics.find((c) => lower(c.name) === lower(raw.clinic));
+    const history = Array.isArray(raw.history) && raw.history.length
+      ? raw.history.filter((h) => h && STAGES.has(h.status)).slice(-60).map((h) => ({ status: h.status, at: String(h.at || raw.updatedAt || now()), by: "lab" }))
+      : [{ status: data.status, at: raw.updatedAt || now(), by: "lab" }];
+    const j = { ...data, labId: lab.id, clinicOrgId: clinic?.id || null, source: "lab", legacyKey: key, legacyId: raw.id ?? null, history,
+      createdAt: raw.createdAt || history[0]?.at || now(), updatedAt: raw.updatedAt || now(), version: 1 };
+    if (await store.insertJob(j)) added++;
+  }
+  return added;
+}
+
+const actions = {
+  /* --- Hesaplar --- */
+  async createAccount(store, me, a) {
+    requireLab(me);
+    const email = lower(a.email);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new ApiError("Geçerli bir e-posta girin.");
+    if (await store.userByEmail(email)) throw new ApiError("Bu e-posta ile bir hesap zaten var.");
+    if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
+    const lab = me.org;
+    let orgId = lab.id;
+    if (a.role === "clinic") {
+      const name = text(norm(a.orgName), 100);
+      if (!name) throw new ApiError("Klinik / hekim adını girin.");
+      let clinic = (await store.orgs()).find((o) => o.type === "clinic" && lower(o.name) === lower(name));
+      if (!clinic) {
+        clinic = { id: uid(), type: "clinic", name, city: "", phone: text(a.phone, 30), labIds: [lab.id], createdAt: now() };
+        store.putOrg(clinic);
+      }
+      orgId = clinic.id;
+      store.linkJobs(clinic.id, name, lab.id);
+    }
+    const salt = uid();
+    const user = { id: uid(), role: a.role === "clinic" ? "clinic" : "lab", admin: false, active: true, name: text(norm(a.name) || norm(a.orgName), 80), email,
+      phone: text(a.phone, 30), salt, passHash: await hashPassword(String(a.password), salt), orgId, createdAt: now(), createdBy: me.user.id };
+    store.putUser(user);
+    await store.commit();
+    return publicUser(user);
+  },
+  async setPassword(store, me, a) {
+    const target = await store.user(a.userId);
+    if (!target) throw new ApiError("Hesap bulunamadı.", 404);
+    if (target.id !== me.user.id) requireLab(me);
+    if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
+    target.salt = uid();
+    target.passHash = await hashPassword(String(a.password), target.salt);
+    store.putUser(target);
+    if (target.id !== me.user.id) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
+    else store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ? AND token <> ?").bind(target.id, me.token));
+    await store.commit();
+    return true;
+  },
+  async setActive(store, me, a) {
+    requireLab(me);
+    const target = await store.user(a.userId);
+    if (!target) throw new ApiError("Hesap bulunamadı.", 404);
+    if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı kapatamazsınız.");
+    target.active = !!a.active;
+    store.putUser(target);
+    if (!target.active) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
+    await store.commit();
+    return true;
+  },
+  async deleteAccount(store, me, a) {
+    requireLab(me);
+    const target = await store.user(a.userId);
+    if (!target) return true;
+    if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı silemezsiniz.");
+    store.deleteUser(target.id);
+    await store.commit();
+    return true;
+  },
+  async importJobs(store, me, a) {
+    requireLab(me);
+    const added = await importLegacy(store, me.org, a.jobs);
+    await store.commit();
+    return added;
+  },
+
+  async saveLabData(store, me, a) {
+    requireLab(me);
+    if (!a.data || typeof a.data !== "object" || Array.isArray(a.data)) throw new ApiError("Laboratuvar verisi okunamadı.");
+    const raw = JSON.stringify(a.data);
+    if (raw.length > 500000) throw new ApiError("Laboratuvar verisi çok büyük.", 413);
+    const updatedAt = now();
+    store.pending.push(store.db.prepare("INSERT INTO lab_data (labId, data, updatedAt) VALUES (?, ?, ?) ON CONFLICT(labId) DO UPDATE SET data = excluded.data, updatedAt = excluded.updatedAt")
+      .bind(me.org.id, raw, updatedAt));
+    await store.commit();
+    return { updatedAt };
+  },
+
+  /* --- Bildirimler --- */
+  async markRead(store, me, a) {
+    store.markRead(me.org.id, a.id || null);
+    await store.commit();
+    return true;
+  },
+
+  /* --- Laboratuvar işleri --- */
+  async createJobByLab(store, me, a) {
+    requireLab(me);
+    const data = cleanJobInput(a.data);
+    const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(data.clinic));
+    const status = data.status || "kabul";
+    const j = { ...data, status, labId: me.org.id, clinicOrgId: clinic?.id || null, source: "lab", history: [{ status, at: now(), by: "lab" }], createdAt: now(), updatedAt: now(), version: 1 };
+    await store.insertJob(j);
+    if (clinic) store.notify(clinic.id, j.id, "Laboratuvar işinizi kaydetti: " + stageMessage(j));
+    await store.commit();
+    return j;
+  },
+  async updateJobByLab(store, me, a) {
+    requireLab(me);
+    const j = await store.job(a.id);
+    if (!j || j.labId !== me.org.id) throw new ApiError("Bu iş kaydı artık mevcut değil.", 404);
+    const patch = a.patch || {};
+    if (patch.version != null && Number(patch.version) !== j.version) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
+    const data = cleanJobInput(patch);
+    const prev = j.status;
+    const expected = j.version;
+    Object.assign(j, data, { updatedAt: now(), version: j.version + 1 });
+    if (prev !== j.status) j.history = [...(j.history || []), { status: j.status, at: now(), by: "lab" }].slice(-80);
+    if (!j.clinicOrgId) {
+      const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(j.clinic));
+      if (clinic) j.clinicOrgId = clinic.id;
+    }
+    if (!(await store.updateJob(j, expected))) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
+    if (prev !== j.status && j.clinicOrgId) store.notify(j.clinicOrgId, j.id, stageMessage(j));
+    await store.commit();
+    return j;
+  },
+  async deleteJobByLab(store, me, a) {
+    requireLab(me);
+    const j = await store.job(a.id);
+    if (!j || j.labId !== me.org.id) throw new ApiError("Bu iş kaydı artık mevcut değil.", 404);
+    if (a.version != null && Number(a.version) !== j.version) throw new ApiError("Bu kayıt güncellendi.", 409);
+    store.deleteJob(j.id);
+    await store.commit();
+    return true;
+  },
+
+  /* --- Klinik işleri --- */
+  async createJobByClinic(store, me, a) {
+    if (me.user.role !== "clinic") throw new ApiError("Bu işlem klinik hesabı içindir.", 403);
+    const labId = (me.org.labIds || [])[0];
+    if (!labId) throw new ApiError("Hesabınız bir laboratuvara bağlı değil.");
+    const data = cleanJobInput(a.data);
+    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid;
+    const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
+      received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
+    await store.insertJob(j);
+    store.notify(labId, j.id, me.org.name + " yeni iş gönderdi: " + (j.patientCode || "") + " · " + (j.type || ""));
+    await store.commit();
+    return j;
+  },
+  async clinicAction(store, me, a) {
+    if (me.user.role !== "clinic") throw new ApiError("Bu işlem klinik hesabı içindir.", 403);
+    const j = await store.job(a.id);
+    if (!j || j.clinicOrgId !== me.org.id) throw new ApiError("İş bulunamadı.", 404);
+    const note = text(a.note, 1000);
+    const userName = me.user.name;
+    const stamp = new Date().toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
+    const addNote = (t) => { j.doctorNotes = [j.doctorNotes, "[" + stamp + " · " + (userName || "Klinik") + "] " + t].filter(Boolean).join("\n").slice(-6000); };
+    let message = "";
+    const expected = j.version;
+    if (a.action === "approve") {
+      const next = j.temporary && ["gecici_prova", "gecici_goruldu"].includes(j.status) ? "hekim_onay" : "uretim";
+      addNote("Prova onaylandı." + (note ? " " + note : ""));
+      j.status = next;
+      j.history = [...(j.history || []), { status: next, at: now(), by: "clinic", name: userName }];
+      message = "prova onaylandı";
+    } else if (a.action === "revise") {
+      const next = j.temporary ? "gecici_duzeltme" : "uretim";
+      addNote("Düzeltme istendi: " + (note || "-"));
+      j.status = next;
+      j.history = [...(j.history || []), { status: next, at: now(), by: "clinic", name: userName }];
+      message = "düzeltme istedi";
+    } else if (a.action === "received") {
+      j.clinicReceivedAt = now();
+      if (note) addNote("Teslim alındı: " + note);
+      message = "teslim aldığını onayladı";
+    } else if (a.action === "note") {
+      if (!note) throw new ApiError("Not boş olamaz.");
+      addNote(note);
+      message = "not ekledi";
+    } else if (a.action === "cancel") {
+      if (j.status !== "talep") throw new ApiError("Laboratuvar kabul ettikten sonra iş iptal edilemez; laboratuvarı arayın.");
+      store.deleteJob(j.id);
+      store.notify(j.labId, null, j.clinic + " talebini geri çekti: " + (j.patientCode || "") + " · " + (j.type || ""));
+      await store.commit();
+      return null;
+    } else throw new ApiError("Bilinmeyen işlem.");
+    j.updatedAt = now();
+    j.version++;
+    if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
+    store.notify(j.labId, j.id, j.clinic + " " + message + ": " + (j.patientCode || "") + " · " + (j.type || "") + (note ? " — " + note : ""));
+    await store.commit();
+    return j;
+  }
+};
+
+/* ---------- HTTP ---------- */
+function allowedOrigin(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const list = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return list.includes(origin) ? origin : "";
+}
+function respond(body, status, origin, extra = {}) {
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra };
+  if (origin) Object.assign(headers, { "Access-Control-Allow-Origin": origin, "Access-Control-Expose-Headers": "ETag", Vary: "Origin" });
+  return new Response(body == null ? null : JSON.stringify(body), { status, headers });
+}
+async function readBody(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) throw new ApiError("Gönderilen veri çok büyük.", 413);
+  if (!raw) return {};
+  try { const v = JSON.parse(raw); return v && typeof v === "object" ? v : {}; } catch { throw new ApiError("İstek okunamadı."); }
+}
+
+async function checkLock(env, email) {
+  const row = await env.DB.prepare("SELECT failures, lockedUntil FROM login_attempts WHERE email = ?").bind(email).first();
+  if (row?.lockedUntil && row.lockedUntil > now()) throw new ApiError("Çok fazla hatalı deneme. 15 dakika sonra yeniden deneyin.", 429);
+}
+async function recordFailure(env, email) {
+  await env.DB.prepare(
+    "INSERT INTO login_attempts (email, failures, lockedUntil) VALUES (?, 1, NULL) ON CONFLICT(email) DO UPDATE SET failures = CASE WHEN lockedUntil IS NOT NULL AND lockedUntil < ? THEN 1 ELSE failures + 1 END, " +
+    "lockedUntil = CASE WHEN failures + 1 >= 8 THEN ? ELSE NULL END"
+  ).bind(email, now(), new Date(Date.now() + 15 * 60e3).toISOString()).run();
+}
+
+async function handle(request, env, path) {
+  const store = new Store(env.DB);
+  const method = request.method;
+
+  if (path === "/api/status" && method === "GET") {
+    return { needsSetup: !(await store.labOrg()) };
+  }
+
+  if (path === "/api/setup" && method === "POST") {
+    const a = await readBody(request);
+    if (await store.labOrg()) throw new ApiError("Kurulum zaten yapılmış. Giriş yapın.", 409);
+    const email = lower(a.email);
+    if (!norm(a.orgName) || !norm(a.name)) throw new ApiError("Laboratuvar ve yetkili adını girin.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new ApiError("Geçerli bir e-posta girin.");
+    if (String(a.password || "").length < 8) throw new ApiError("Yönetici şifresi en az 8 karakter olmalı.");
+    const lab = { id: uid(), type: "lab", name: text(norm(a.orgName), 100), city: text(a.city, 60), phone: text(a.phone, 30), createdAt: now() };
+    const salt = uid();
+    const user = { id: uid(), role: "lab", admin: true, active: true, name: text(norm(a.name), 80), email, phone: text(a.phone, 30), salt,
+      passHash: await hashPassword(String(a.password), salt), orgId: lab.id, createdAt: now() };
+    // Aynı anda iki kurulum yarışını önlemek için laboratuvar kaydı koşullu eklenir
+    const res = await env.DB.prepare("INSERT INTO orgs (id, type, data) SELECT ?, 'lab', ? WHERE NOT EXISTS (SELECT 1 FROM orgs WHERE type = 'lab')")
+      .bind(lab.id, JSON.stringify((({ id, ...d }) => d)(lab))).run();
+    if (!res.meta.changes) throw new ApiError("Kurulum zaten yapılmış. Giriş yapın.", 409);
+    store.putUser(user);
+    await store.commit();
+    // Eski sunucudaki kayıtları getir (başarısız olursa Ayarlar'dan tekrar denenebilir)
+    let imported = 0;
+    if (env.LEGACY_BACKUP_URL) {
+      try {
+        const r = await fetch(env.LEGACY_BACKUP_URL, { signal: AbortSignal.timeout(15000) });
+        if (r.ok) { const b = await r.json(); imported = await importLegacy(store, lab, b.jobs); await store.commit(); }
+      } catch (e) { console.error("legacy import failed", e?.message); }
+    }
+    const t = await openSession(env, user.id);
+    const me = { user, org: lab, token: t };
+    return { token: t, imported, state: await stateFor(store, me) };
+  }
+
+  if (path === "/api/login" && method === "POST") {
+    const a = await readBody(request);
+    const email = lower(a.email);
+    await checkLock(env, email);
+    const user = await store.userByEmail(email);
+    const computed = await hashPassword(String(a.password || ""), user ? user.salt : "orilab-yok");
+    const ok = user && safeEqual(user.passHash, computed);
+    if (!ok) { await recordFailure(env, email); throw new ApiError("E-posta veya şifre hatalı.", 401); }
+    if (user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 403);
+    await env.DB.prepare("DELETE FROM login_attempts WHERE email = ?").bind(email).run();
+    const t = await openSession(env, user.id);
+    const org = await store.org(user.orgId);
+    return { token: t, state: await stateFor(store, { user, org, token: t }) };
+  }
+
+  const me = await authenticate(request, env, store);
+
+  if (path === "/api/logout" && method === "POST") {
+    await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(me.token).run();
+    return { ok: true };
+  }
+  if (path === "/api/state" && method === "GET") {
+    const rev = await store.revision();
+    const etag = '"r' + rev + "-" + me.user.id.slice(0, 8) + '"';
+    if (request.headers.get("If-None-Match") === etag) return { __status: 304, __etag: etag };
+    const state = await stateFor(store, me);
+    return { ...state, __etag: etag };
+  }
+  const m = /^\/api\/call\/([a-zA-Z]+)$/.exec(path);
+  if (m && method === "POST" && Object.hasOwn(actions, m[1])) {
+    const a = await readBody(request);
+    const result = await actions[m[1]](store, me, a);
+    // Değişiklik sonrası güncel kullanıcı ve görünüm
+    const fresh = { ...me, user: (await store.user(me.user.id)) || me.user, org: (await store.org(me.org.id)) || me.org };
+    return { result, state: await stateFor(store, fresh) };
+  }
+  throw new ApiError("Bulunamadı.", 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    const origin = allowedOrigin(request, env);
+    if (request.method === "OPTIONS") {
+      if (!origin) return new Response(null, { status: 403 });
+      return new Response(null, { status: 204, headers: {
+        "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, If-None-Match", "Access-Control-Max-Age": "86400", Vary: "Origin"
+      } });
+    }
+    if (!pathname.startsWith("/api/")) return new Response("Orilab API", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    // Tarayıcıdan gelen yazma isteklerinde yalnızca izinli siteler
+    if (request.method === "POST" && request.headers.get("Origin") && !origin) return respond({ error: "Bu siteden erişime izin verilmiyor." }, 403, "");
+    try {
+      const out = await handle(request, env, pathname);
+      if (out && out.__status === 304) return new Response(null, { status: 304, headers: { ETag: out.__etag, ...(origin ? { "Access-Control-Allow-Origin": origin, "Access-Control-Expose-Headers": "ETag", Vary: "Origin" } : {}) } });
+      const extra = {};
+      if (out && out.__etag) { extra.ETag = out.__etag; delete out.__etag; }
+      return respond(out, 200, origin, extra);
+    } catch (error) {
+      if (error instanceof ApiError) return respond({ error: error.message }, error.status, origin);
+      console.error("request failed", error?.stack || error?.message);
+      return respond({ error: "Sunucuya şu anda ulaşılamıyor. Lütfen tekrar deneyin." }, 500, origin);
+    }
+  }
+};
