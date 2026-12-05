@@ -45,10 +45,10 @@ const pages = {
   arsiv: ["Tamamlanan işler", "Tamamlanan işler", "Teslim edilen protez işlerine ve ayrıntılarına ulaşın."],
   kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar Orilab'ı kullanmayı öğrenin."],
   pano: ["Üretim panosu", "Üretim panosu", "Aktif işleri aşama sütunlarında görün, sürükleyip bırakarak ilerletin."],
-  hekimler: ["Hekimler", "Hekimler ve klinikler", "Hekim kartları, iş geçmişi, iskonto ve bakiye bilgileri."],
-  cari: ["Cari & tahsilat", "Cari hesap ve tahsilat", "Teslim edilen işlerin tutarını, tahsilatları ve hekim bakiyelerini izleyin."],
-  fiyatlar: ["Fiyat listesi", "Fiyat listesi", "İş türlerine göre birim fiyatlar ve hekime özel fiyatlar."],
-  raporlar: ["Raporlar", "Raporlar", "Ciro, iş türü, hekim ve teknisyen bazında laboratuvar performansı."],
+  hekimler: ["Klinikler", "Klinikler", "Klinikler, hekimleri, iş geçmişi, iskonto ve bakiye bilgileri."],
+  cari: ["Cari & tahsilat", "Cari hesap ve tahsilat", "Teslim edilen işlerin tutarını, tahsilatları ve klinik bakiyelerini izleyin."],
+  fiyatlar: ["Fiyat listesi", "Fiyat listesi", "İş türlerine göre birim fiyatlar ve kliniğe özel fiyatlar."],
+  raporlar: ["Raporlar", "Raporlar", "Ciro, iş türü, klinik, hekim ve teknisyen bazında laboratuvar performansı."],
   ayarlar: ["Ayarlar", "Ayarlar", "Laboratuvar bilgileri, mesaj şablonu, yedek ve eski kayıtları içe aktarma."],
   hesaplar: ["Klinik hesapları", "Klinik hesapları", "Kliniklere ve personele giriş hesabı açın, şifre yenileyin, hesap kapatın."]
 };
@@ -222,7 +222,7 @@ function filteredJobs() {
   if (stage === "temporary") list = list.filter(hasTemporary);
   else if (stage) list = list.filter((job) => job.status === stage);
   if (query) {
-    list = list.filter((job) => [jobDescription(job), job.clinic, job.type, job.owner, job.assistant].some(
+    list = list.filter((job) => [jobDescription(job), job.clinic, job.doctor, job.type, job.owner, job.assistant].some(
       (value) => (value || "").toLocaleLowerCase("tr-TR").includes(query)
     ));
   }
@@ -246,7 +246,7 @@ function renderJobs() {
     }
     return '<tr class="job-row"><td><span class="cell-main case">' + escapeHtml(jobTitle(job)) +
       '</span></td><td><span class="cell-main">' + escapeHtml(typeName(job)) + '</span>' +
-      (job.clinic ? '<span class="cell-sub">' + escapeHtml(job.clinic) + '</span>' : '') +
+      (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + '</span>' : '') +
       (job.owner ? '<span class="cell-sub">Teknisyen · ' + escapeHtml(job.owner) + '</span>' : '') +
       (job.assistant ? '<span class="cell-sub">Asistan · ' + escapeHtml(job.assistant) + '</span>' : '') +
       '</td><td><span class="cell-main date-cell' + (late ? " date-late" : "") + '" data-label="' + dateLabel + '">' +
@@ -284,7 +284,7 @@ function jobSchedule(job) {
 function deadlineButton({ job, date, kind }, indicator = "") {
   const day = asDate(date);
   const title = jobTitle(job);
-  const description = [indicator, job.clinic, job.type !== title ? job.type : ""].filter(Boolean).join(" · ");
+  const description = [indicator, job.clinic, job.doctor, job.type !== title ? job.type : ""].filter(Boolean).join(" · ");
   return '<button type="button" class="deadline" data-job="' + job.id + '" data-schedule-kind="' + kind +
     '"><span class="date-tile"><strong>' + day.getUTCDate() + "</strong><small>" + shortMonth.format(day) +
     '</small></span><span class="deadline-copy"><span class="cell-main">' + escapeHtml(title) +
@@ -554,7 +554,7 @@ async function openJob(id, source) {
   recordMeta.hidden = true;
   recordMeta.replaceChildren();
   if (job) {
-    for (const field of ["clinic", "received", "due", "trial", "status", "owner", "assistant", "teeth", "units", "shade", "notes", "doctorNotes"]) {
+    for (const field of ["clinic", "doctor", "received", "due", "trial", "status", "owner", "assistant", "teeth", "units", "shade", "notes", "doctorNotes"]) {
       controls[field].value = job[field] ?? "";
     }
     controls.patientCode.value = jobDescription(job);
@@ -611,7 +611,7 @@ async function saveJob(event) {
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;
   if (editId === null) data.submissionKey = submissionKey;
-  for (const field of ["clinic", "patientCode", "owner", "assistant", "type", "teeth", "shade", "notes", "doctorNotes"]) {
+  for (const field of ["clinic", "doctor", "patientCode", "owner", "assistant", "type", "teeth", "shade", "notes", "doctorNotes"]) {
     data[field] = (data[field] || "").trim();
   }
   showFormError("");
@@ -704,10 +704,10 @@ function downloadFile(blob, filename) {
 }
 
 function exportCsv() {
-  const columns = ["İş tanımı", "Klinik / Hekim", "İş türü", "Giriş", "Bitim tarihi", "Geçici prova teslim tarihi", "Prova tarihi", "Aşama", "Teknisyen", "Asistan", "Diş / Bölge", "Adet", "Renk", "Geçici", "Üretim notları", "Hekim notları"];
+  const columns = ["İş tanımı", "Klinik", "Hekim", "İş türü", "Giriş", "Bitim tarihi", "Geçici prova teslim tarihi", "Prova tarihi", "Aşama", "Teknisyen", "Asistan", "Diş / Bölge", "Adet", "Renk", "Geçici", "Üretim notları", "Hekim notları"];
   const cells = (job) => {
     const temporary = hasTemporary(job);
-    return [jobDescription(job), job.clinic, job.type, job.received, job.due, temporary ? job.trial : "", temporary ? "" : job.trial,
+    return [jobDescription(job), job.clinic, job.doctor || "", job.type, job.received, job.due, temporary ? job.trial : "", temporary ? "" : job.trial,
       statuses[job.status], job.owner, job.assistant, job.teeth, job.units, job.shade, temporary ? "Evet" : "Hayır", job.notes, job.doctorNotes];
   };
   const quote = (value) => {

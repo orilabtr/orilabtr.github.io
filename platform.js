@@ -158,6 +158,7 @@ const Platform = (() => {
   const importJobs = (actor, jobs) => call("importJobs", { jobs });
   const labData = () => (state && state.labData) || null;
   const saveLabData = (data) => call("saveLabData", { data });
+  const setDoctors = (orgId, doctors) => call("setDoctors", { orgId, doctors });
   function markRead(orgId, id = null) {
     // Arayüz hemen güncellensin; sunucu arkadan onaylar
     for (const n of notificationsOf(orgId)) if (!id || n.id === id || n.jobId === Number(id)) n.read = true;
@@ -189,7 +190,7 @@ const Platform = (() => {
 
   const api = {
     STAGES, TIMELINE, WORK_TYPES, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
-    deleteAccount, importJobs, labData, saveLabData, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
+    deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;

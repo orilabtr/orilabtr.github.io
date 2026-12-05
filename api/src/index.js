@@ -119,14 +119,23 @@ class Store {
 
 /* ---------- Yardımcılar ---------- */
 const publicUser = (u) => ({ id: u.id, role: u.role, admin: !!u.admin, active: u.active !== false, name: u.name, email: u.email, phone: u.phone || "", orgId: u.orgId, createdAt: u.createdAt });
-const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], createdAt: o.createdAt });
+const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], doctors: o.doctors || [], createdAt: o.createdAt });
+/** Hekim adlarını temizler: boşları atar, tekrarları birleştirir, en fazla 60 hekim. */
+function cleanDoctors(list) {
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const name = text(norm(raw), 80);
+    if (name && !out.some((d) => lower(d) === lower(name))) out.push(name);
+  }
+  return out.slice(0, 60);
+}
 
 function stageMessage(j) {
   const extra = j.status === "sinter" ? " (yaklaşık 13 saat)" : j.status === "hazir" ? ". Teslimat planlanıyor." : "";
   return (j.patientCode || "İş") + " · " + (j.type || "") + ": " + (STAGE_LABELS[j.status] || j.status) + extra;
 }
 
-const JOB_FIELDS = { clinic: 100, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
+const JOB_FIELDS = { clinic: 100, doctor: 80, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
   material: 80, implant: 120, priority: 20, price: 20, priceNote: 200, impression: 40, files: 400, deliveryNote: 400, invoiceNo: 40, paid: 20 };
 
 /** Laboratuvar formundan gelen alanları temizler; bilinmeyen kısa alanları da korur. */
@@ -225,7 +234,10 @@ const actions = {
       if (!name) throw new ApiError("Klinik / hekim adını girin.");
       let clinic = (await store.orgs()).find((o) => o.type === "clinic" && lower(o.name) === lower(name));
       if (!clinic) {
-        clinic = { id: uid(), type: "clinic", name, city: "", phone: text(a.phone, 30), labIds: [lab.id], createdAt: now() };
+        clinic = { id: uid(), type: "clinic", name, city: "", phone: text(a.phone, 30), labIds: [lab.id], doctors: cleanDoctors(a.doctors), createdAt: now() };
+        store.putOrg(clinic);
+      } else if (Array.isArray(a.doctors) && a.doctors.length) {
+        clinic = { ...clinic, doctors: cleanDoctors([...(clinic.doctors || []), ...a.doctors]) };
         store.putOrg(clinic);
       }
       orgId = clinic.id;
@@ -278,6 +290,18 @@ const actions = {
     return added;
   },
 
+  /** Kliniğin hekim listesi: klinik kendi listesini, laboratuvar herhangi bir kliniğinkini düzenler. */
+  async setDoctors(store, me, a) {
+    let target = me.org;
+    if (me.user.role === "lab") {
+      target = await store.org(a.orgId);
+      if (!target || target.type !== "clinic" || !(target.labIds || []).includes(me.org.id)) throw new ApiError("Klinik bulunamadı.", 404);
+    } else if (a.orgId && a.orgId !== me.org.id) throw new ApiError("Bu işlem için yetkiniz yok.", 403);
+    const doctors = cleanDoctors(a.doctors);
+    store.putOrg({ ...target, doctors });
+    await store.commit();
+    return doctors;
+  },
   async saveLabData(store, me, a) {
     requireLab(me);
     if (!a.data || typeof a.data !== "object" || Array.isArray(a.data)) throw new ApiError("Laboratuvar verisi okunamadı.");
@@ -349,7 +373,12 @@ const actions = {
     const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
       received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
     await store.insertJob(j);
-    store.notify(labId, j.id, me.org.name + " yeni iş gönderdi: " + (j.patientCode || "") + " · " + (j.type || ""));
+    // Yeni hekim adı kliniğin hekim listesine eklenir
+    if (j.doctor) {
+      const doctors = cleanDoctors([...(me.org.doctors || []), j.doctor]);
+      if (doctors.length !== (me.org.doctors || []).length) store.putOrg({ ...me.org, doctors });
+    }
+    store.notify(labId, j.id, me.org.name + (j.doctor ? " (" + j.doctor + ")" : "") + " yeni iş gönderdi: " + (j.patientCode || "") + " · " + (j.type || ""));
     await store.commit();
     return j;
   },

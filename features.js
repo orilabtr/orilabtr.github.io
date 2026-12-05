@@ -211,9 +211,30 @@ function clinicList() {
     return map.get(key);
   };
   for (const card of Object.values(S().clinics)) add(card.name);
+  if (labSession) for (const org of Platform.clinicsOf(labSession.org.id)) add(org.name);
   for (const job of jobs) add(job.clinic)?.jobs.push(job);
   for (const payment of S().payments) add(payment.clinic);
   return [...map.values()];
+}
+/** Kliniğin hesabı (varsa) — hesap açılmış klinikler sunucudaki kuruluştur. */
+const clinicOrgByName = (name) => labSession ? Platform.clinicsOf(labSession.org.id).find((o) => clinicKey(o.name) === clinicKey(name)) : null;
+/** Kliniğin hekimleri: klinik kartı + kliniğin kendi listesi + geçmiş işlerde yazılan hekimler. */
+function doctorsOf(clinicName) {
+  const key = clinicKey(clinicName);
+  if (!key) return [];
+  const out = [];
+  const add = (name) => { const n = String(name || "").trim().replace(/\s+/g, " "); if (n && !out.some((d) => clinicKey(d) === clinicKey(n))) out.push(n); };
+  const card = S().clinics[key];
+  const org = clinicOrgByName(clinicName);
+  for (const d of card?.doctors || []) add(d);
+  for (const d of org?.doctors || []) add(d);
+  // Liste hiç tanımlanmadıysa geçmiş işlerde yazılan hekimler önerilir
+  if (!Array.isArray(card?.doctors) && !(org?.doctors || []).length) for (const job of jobs) if (clinicKey(job.clinic) === key) add(job.doctor);
+  return out.sort((a, b) => a.localeCompare(b, "tr"));
+}
+function syncDoctorDatalist(clinicName) {
+  const list = $("#doctor-options");
+  if (list) list.innerHTML = doctorsOf(clinicName).map((d) => '<option value="' + escapeHtml(d) + '">').join("");
 }
 function ledger(key) {
   const entries = [];
@@ -247,7 +268,7 @@ function syncClinicDatalist() {
 }
 
 /* ---------- Ortak hızlı güncelleme (pano sürükle-bırak vb.) ---------- */
-const jobFields = ["patientCode", "clinic", "type", "received", "due", "trial", "status", "owner", "assistant", "teeth", "units", "shade", "notes", "doctorNotes"];
+const jobFields = ["patientCode", "clinic", "doctor", "type", "received", "due", "trial", "status", "owner", "assistant", "teeth", "units", "shade", "notes", "doctorNotes"];
 async function quickUpdateJob(job, patch) {
   const data = {};
   for (const field of jobFields) data[field] = job[field] ?? "";
@@ -305,7 +326,7 @@ function boardNext(status, job = {}) {
 function renderBoard() {
   const query = boardQuery.toLocaleLowerCase("tr-TR");
   const active = jobs.filter(openStatus).filter((job) => !query ||
-    [jobDescription(job), job.clinic, job.type, job.owner].some((value) => (value || "").toLocaleLowerCase("tr-TR").includes(query)));
+    [jobDescription(job), job.clinic, job.doctor, job.type, job.owner].some((value) => (value || "").toLocaleLowerCase("tr-TR").includes(query)));
   const columns = boardColumns.map((column) => {
     const cards = active.filter((job) => column.match.includes(job.status)).sort(sortActive);
     return '<section class="board-col" data-column="' + column.key + '" aria-label="' + column.label + '"><header><span class="badge status-' + column.key + '">' +
@@ -323,7 +344,7 @@ function boardCard(job) {
   return '<article class="board-card' + (late ? " is-late" : "") + '" draggable="true" data-card="' + job.id + '">' +
     '<button type="button" class="board-open" data-job="' + job.id + '"><span class="cell-main case">' + escapeHtml(jobTitle(job)) + "</span>" +
     '<span class="cell-sub">' + escapeHtml([job.type, job.units ? job.units + " üye" : "", job.shade].filter(Boolean).join(" · ")) + "</span>" +
-    (job.clinic ? '<span class="cell-sub">' + escapeHtml(job.clinic) + "</span>" : "") +
+    (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + "</span>" : "") +
     (job.source === "clinic" ? '<span class="src-tag">Klinikten geldi</span>' : "") + "</button>" +
     '<footer><span class="board-date' + (late ? " date-late" : "") + '">' + (job.due ? (late ? "Gecikti · " : "Bitim · ") + displayDate(job.due) : "Tarih yok") + "</span>" +
     (job.status !== boardColumns.find((column) => column.match.includes(job.status))?.key ? '<span class="badge status-' + job.status + '">' + statuses[job.status] + "</span>" : "") +
@@ -387,30 +408,37 @@ function renderClinics() {
   const rows = list.map((clinic) => {
     const open = clinic.jobs.filter(openStatus).length;
     const thisMonth = clinic.jobs.filter((job) => (job.received || "").startsWith(month)).length;
-    return '<tr class="job-row"><td><span class="cell-main case">' + escapeHtml(clinic.name) + "</span>" +
-      (clinic.card.phone ? '<span class="cell-sub">' + escapeHtml(clinic.card.phone) + "</span>" : '<span class="cell-sub muted-hint">Telefon girilmedi</span>') +
+    const doctors = doctorsOf(clinic.name);
+    const hasAccount = !!clinicOrgByName(clinic.name);
+    return '<tr class="job-row"><td><span class="cell-main case">' + escapeHtml(clinic.name) + (hasAccount ? ' <span class="tag-soft">Hesap açık</span>' : "") + "</span>" +
+      '<span class="cell-sub">' + (doctors.length ? escapeHtml(doctors.slice(0, 3).join(", ") + (doctors.length > 3 ? " +" + (doctors.length - 3) : "")) : '<span class="muted-hint">Hekim eklenmedi</span>') + "</span>" +
+      (clinic.card.phone ? '<span class="cell-sub">' + escapeHtml(clinic.card.phone) + "</span>" : "") +
       (clinic.card.discount ? '<span class="cell-sub">İskonto %' + escapeHtml(clinic.card.discount) + "</span>" : "") +
       '</td><td class="num">' + open + '</td><td class="num hide-sm">' + thisMonth + '</td><td class="num hide-sm">' + clinic.jobs.length +
       '</td><td class="num"><span class="cell-main ' + (clinic.book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(clinic.book.balance) + "</span></td>" +
       '<td><button class="open-job" type="button" data-clinic="' + escapeHtml(clinic.key) + '" aria-label="' + escapeHtml(clinic.name) + ' kartını aç">' + svg("chevron") + "</button></td></tr>";
   }).join("");
-  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Hekimler ve klinikler</h2><p>İş kayıtlarındaki hekimler otomatik listelenir. Telefon, iskonto ve not ekleyebilirsiniz.</p></div>' +
-    '<div class="panel-actions"><button class="primary" type="button" data-clinic-new>' + svg("plus") + "Yeni hekim</button></div></div>" +
-    '<div class="filters"><label class="search"><span data-icon="search">' + svg("search") + '</span><input id="clinic-search" type="search" placeholder="Hekim veya klinik ara" value="' + escapeHtml(clinicQuery) + '" aria-label="Hekim ara"></label></div>' +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hekim / Klinik</th><th class="num">Aktif iş</th><th class="num hide-sm">Bu ay gelen</th><th class="num hide-sm">Toplam iş</th><th class="num">Bakiye</th><th><span class="sr-only">Aç</span></th></tr></thead><tbody>' +
-    rows + "</tbody></table>" + (list.length ? "" : '<div class="table-empty">' + fx("users", "empty-icon mint") + "<strong>Henüz hekim yok</strong><p>İş kaydında Klinik / Hekim alanını doldurduğunuzda burada görünür.</p></div>") +
-    '</div><div class="table-footer"><span>' + list.length + " hekim / klinik</span></div></section>";
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinikler</h2><p>Her klinik tek kart; hekimler kliniğin altında listelenir. Fiyat, iskonto ve tahsilat klinik bazındadır.</p></div>' +
+    '<div class="panel-actions"><button class="primary" type="button" data-clinic-new>' + svg("plus") + "Yeni klinik</button></div></div>" +
+    '<div class="filters"><label class="search"><span data-icon="search">' + svg("search") + '</span><input id="clinic-search" type="search" placeholder="Klinik ara" value="' + escapeHtml(clinicQuery) + '" aria-label="Klinik ara"></label></div>' +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Klinik / Hekimler</th><th class="num">Aktif iş</th><th class="num hide-sm">Bu ay gelen</th><th class="num hide-sm">Toplam iş</th><th class="num">Bakiye</th><th><span class="sr-only">Aç</span></th></tr></thead><tbody>' +
+    rows + "</tbody></table>" + (list.length ? "" : '<div class="table-empty">' + fx("users", "empty-icon mint") + "<strong>Henüz klinik yok</strong><p>Yeni klinik ekleyin ya da iş kaydında Klinik alanını doldurun.</p></div>") +
+    '</div><div class="table-footer"><span>' + list.length + " klinik</span></div></section>";
 }
 function openClinicDialog(key) {
   const clinic = key ? clinicList().find((entry) => entry.key === key) : null;
   const card = clinic ? (S().clinics[key] || { name: clinic.name }) : { name: "" };
   const book = clinic ? ledger(key) : null;
   const recent = clinic ? clinic.jobs.slice().sort((a, b) => (b.received || "").localeCompare(a.received || "")).slice(0, 8) : [];
-  openSideDialog(clinic ? clinic.name : "Yeni hekim / klinik",
-    '<div class="form-grid"><label>Hekim / Klinik adı<input name="name" required maxlength="100" value="' + escapeHtml(card.name || clinic?.name || "") + '"' + (clinic && clinic.jobs.length ? " readonly title=\"İş kayıtlarında kullanılan ad değiştirilemez\"" : "") + "></label>" +
+  const org = clinic ? clinicOrgByName(clinic.name) : null;
+  const doctorText = clinic ? doctorsOf(clinic.name).join("\n") : "";
+  openSideDialog(clinic ? clinic.name : "Yeni klinik",
+    '<div class="form-grid"><label>Klinik adı<input name="name" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği" value="' + escapeHtml(card.name || clinic?.name || "") + '"' + (clinic && (clinic.jobs.length || org) ? " readonly title=\"İş kayıtlarında / hesapta kullanılan ad değiştirilemez\"" : "") + "></label>" +
     '<label>Telefon (WhatsApp)<input name="phone" type="tel" maxlength="20" inputmode="tel" placeholder="05xx xxx xx xx" value="' + escapeHtml(card.phone || "") + '"></label>' +
     '<label>İskonto (%)<input name="discount" type="number" min="0" max="100" step="0.5" value="' + escapeHtml(card.discount ?? "") + '"></label>' +
     '<label>E-posta<input name="email" type="email" maxlength="100" value="' + escapeHtml(card.email || "") + '"></label></div>' +
+    '<label class="notes">Hekimler<textarea name="doctors" rows="4" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir">' + escapeHtml(doctorText) + "</textarea>" +
+    '<small class="field-hint">' + (org ? "Klinik hesabı açık: bu liste klinik ekranındaki hekim seçimine de yansır." : "İş kaydında hekim seçerken bu liste önerilir.") + "</small></label>" +
     '<label class="notes">Adres<textarea name="address" rows="2" maxlength="300">' + escapeHtml(card.address || "") + "</textarea></label>" +
     '<label class="notes">Not<textarea name="note" rows="2" maxlength="500" placeholder="Örn. Ay sonu toplu ödeme">' + escapeHtml(card.note || "") + "</textarea></label>" +
     (book ? '<div class="mini-stats"><div><small>Teslim edilen tutar</small><b>' + fmtMoney(book.debit) + '</b></div><div><small>Tahsilat</small><b>' + fmtMoney(book.credit) +
@@ -423,13 +451,16 @@ function openClinicDialog(key) {
         '<small>' + escapeHtml(job.type || "") + " · " + displayDate(job.received) + '</small></span><span class="badge status-' + job.status + '">' + statuses[job.status] + "</span></button></li>").join("") || "<li class=\"small-empty\">İş yok</li>") + "</ul>" : ""),
     (form) => {
       const name = form.name.value.trim().replace(/\s+/g, " ");
-      if (!name) return "Hekim / klinik adını yazın.";
+      if (!name) return "Klinik adını yazın.";
       const newKey = clinicKey(name);
-      S().clinics[newKey] = { name, phone: form.phone.value.trim(), discount: num(form.discount.value) || 0, email: form.email.value.trim(), address: form.address.value.trim(), note: form.note.value.trim() };
+      const doctors = [...new Set(form.doctors.value.split("\n").map((d) => d.trim().replace(/\s+/g, " ")).filter(Boolean))].slice(0, 60);
+      S().clinics[newKey] = { name, doctors, phone: form.phone.value.trim(), discount: num(form.discount.value) || 0, email: form.email.value.trim(), address: form.address.value.trim(), note: form.note.value.trim() };
       localStore.save();
-      notify("Hekim kartı kaydedildi.");
+      const account = clinicOrgByName(name);
+      if (account) Platform.setDoctors(account.id, doctors).catch((error) => notify("Hekim listesi kliniğe iletilemedi: " + error.message));
+      notify("Klinik kartı kaydedildi.");
       return true;
-    }, clinic && !clinic.jobs.length ? () => { delete S().clinics[key]; localStore.save(); notify("Hekim kartı silindi."); } : null);
+    }, clinic && !clinic.jobs.length && !org ? () => { delete S().clinics[key]; localStore.save(); notify("Klinik kartı silindi."); } : null);
 }
 const waLink = (phone, text) => {
   let digits = String(phone || "").replace(/\D/g, "");
@@ -449,19 +480,19 @@ function renderLedgerPage() {
   const monthBilled = jobs.filter((job) => job.status === "teslim" && deliveredDate(job).startsWith(month)).reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
   const missing = jobs.filter((job) => job.status === "teslim" && jobAmount(job) == null).length;
   const payments = S().payments.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
-  return '<div class="stat-row">' + stat("Toplam açık bakiye", fmtMoney(totalBalance), "Tüm hekimlerin bakiyesi", "wallet", "amber") +
+  return '<div class="stat-row">' + stat("Toplam açık bakiye", fmtMoney(totalBalance), "Tüm kliniklerin bakiyesi", "wallet", "amber") +
     stat("Bu ay teslim tutarı", fmtMoney(monthBilled), "Teslim edilen işlerin tutarı", "chart", "mint") +
     stat("Bu ay tahsilat", fmtMoney(monthCollected), monthPayments.length + " tahsilat kaydı", "circled", "blue") +
     stat("Fiyatsız teslim", String(missing), missing ? "Fiyat listesini tamamlayın" : "Tüm işler fiyatlı", "tag", missing ? "rose" : "purple") + "</div>" +
-    '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Hekim bakiyeleri</h2><p>Teslim edilen işler borç, tahsilatlar alacak olarak işlenir.</p></div>' +
+    '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Klinik bakiyeleri</h2><p>Teslim edilen işler borç, tahsilatlar alacak olarak işlenir.</p></div>' +
     '<div class="panel-actions"><button class="primary" type="button" data-pay-for="">' + svg("plus") + "Tahsilat ekle</button></div></div>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hekim / Klinik</th><th class="num">İş tutarı</th><th class="num">Tahsilat</th><th class="num">Bakiye</th><th><span class="sr-only">İşlem</span></th></tr></thead><tbody>' +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Klinik</th><th class="num">İş tutarı</th><th class="num">Tahsilat</th><th class="num">Bakiye</th><th><span class="sr-only">İşlem</span></th></tr></thead><tbody>' +
     list.map((clinic) => '<tr class="job-row"><td><span class="cell-main">' + escapeHtml(clinic.name) + "</span>" + (clinic.book.missing ? '<span class="cell-sub text-debt">' + clinic.book.missing + " fiyatsız iş</span>" : "") +
       '</td><td class="num">' + fmtMoney(clinic.book.debit) + '</td><td class="num">' + fmtMoney(clinic.book.credit) + '</td><td class="num"><b class="' + (clinic.book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(clinic.book.balance) +
       '</b></td><td class="row-actions"><button type="button" class="icon-button" data-print-statement="' + escapeHtml(clinic.key) + '" title="Ekstre yazdır" aria-label="' + escapeHtml(clinic.name) + ' ekstresini yazdır">' + fxSvg("printer") +
       '</button><button type="button" class="icon-button" data-pay-for="' + escapeHtml(clinic.name) + '" title="Tahsilat ekle" aria-label="' + escapeHtml(clinic.name) + ' için tahsilat ekle">' + fxSvg("wallet") + "</button></td></tr>").join("") +
     "</tbody></table>" + (list.length ? "" : '<div class="table-empty">' + fx("wallet", "empty-icon mint") + "<strong>Henüz cari hareket yok</strong><p>Teslim edilen işler ve tahsilatlar burada görünür.</p></div>") + "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Son tahsilatlar</h2><p>Bu cihazda kayıtlı</p></div></div><ul class="plain-list pad">' +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Son tahsilatlar</h2><p>Son 30 kayıt</p></div></div><ul class="plain-list pad">' +
     (payments.map((payment) => '<li class="pay-row"><span class="date-tile"><strong>' + asDate(payment.date).getUTCDate() + "</strong><small>" + shortMonth.format(asDate(payment.date)) + '</small></span><span class="deadline-copy"><span class="cell-main">' + escapeHtml(payment.clinic) +
       '</span><span class="cell-sub">' + escapeHtml(payment.method + (payment.note ? " · " + payment.note : "")) + '</span></span><b class="text-ok">' + fmtMoney(Number(payment.amount)) +
       '</b><button type="button" class="icon-button ghost" data-pay-delete="' + payment.id + '" aria-label="Tahsilatı sil">' + fxSvg("trash") + "</button></li>").join("") || '<li class="small-empty">Henüz tahsilat yok.</li>') +
@@ -472,14 +503,14 @@ function stat(label, value, hint, glyph, color) {
 }
 function openPaymentDialog(clinic = "") {
   openSideDialog("Tahsilat ekle",
-    '<div class="form-grid"><label>Hekim / Klinik<input name="clinic" list="clinic-options" required maxlength="100" value="' + escapeHtml(clinic) + '" placeholder="Hekim seçin veya yazın"></label>' +
+    '<div class="form-grid"><label>Klinik<input name="clinic" list="clinic-options" required maxlength="100" value="' + escapeHtml(clinic) + '" placeholder="Klinik seçin veya yazın"></label>' +
     '<label>Tarih<input name="date" type="date" required value="' + today + '"></label>' +
     '<label>Tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="0,00"></label>' +
     '<label>Ödeme şekli<select name="method"><option>Nakit</option><option>Havale / EFT</option><option>Kredi kartı</option><option>Çek</option><option>Senet</option></select></label></div>' +
     '<label class="notes">Açıklama<input name="note" maxlength="120" placeholder="Örn. Kasım ödemesi"></label>',
     (form) => {
       const amount = num(form.amount.value);
-      if (!form.clinic.value.trim()) return "Hekim / klinik seçin.";
+      if (!form.clinic.value.trim()) return "Klinik seçin.";
       if (!amount || amount <= 0) return "Geçerli bir tutar girin.";
       S().payments.push({ id: uid(), clinic: form.clinic.value.trim().replace(/\s+/g, " "), date: form.date.value || today, amount, method: form.method.value, note: form.note.value.trim() });
       localStore.save();
@@ -497,10 +528,10 @@ function renderPrices() {
     const count = jobs.filter((job) => job.type === type).length;
     return '<tr class="job-row"><td><span class="cell-main">' + escapeHtml(type) + '</span><span class="cell-sub">' + count + ' iş kaydı</span></td>' +
       '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(type) + ' liste fiyatı</span><input type="number" min="0" step="10" inputmode="decimal" data-price="' + escapeHtml(type) + '" value="' + escapeHtml(S().prices[type] ?? "") + '" placeholder="0"><i>₺</i></label></td>' +
-      (key ? '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(type) + ' hekime özel fiyat</span><input type="number" min="0" step="10" inputmode="decimal" data-special="' + escapeHtml(type) + '" value="' + escapeHtml(special[type] ?? "") + '" placeholder="Liste"><i>₺</i></label></td>' : "") + "</tr>";
+      (key ? '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(type) + ' kliniğe özel fiyat</span><input type="number" min="0" step="10" inputmode="decimal" data-special="' + escapeHtml(type) + '" value="' + escapeHtml(special[type] ?? "") + '" placeholder="Liste"><i>₺</i></label></td>' : "") + "</tr>";
   }).join("");
-  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2><p>Üye / adet başına fiyat girin. İş tutarı = birim fiyat × üye sayısı − hekim iskontosu. Değişiklikler otomatik kaydedilir.</p></div>' +
-    '<label class="select-filter wide"><span data-icon="users">' + fxSvg("users") + '</span><select id="price-clinic" aria-label="Hekime özel fiyat"><option value="">Hekime özel fiyat: seçilmedi</option>' + clinicOptionsHtml(priceClinic) + "</select></label></div>" +
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2><p>Üye / adet başına fiyat girin. İş tutarı = birim fiyat × üye sayısı − klinik iskontosu. Değişiklikler otomatik kaydedilir.</p></div>' +
+    '<label class="select-filter wide"><span data-icon="users">' + fxSvg("users") + '</span><select id="price-clinic" aria-label="Kliniğe özel fiyat"><option value="">Kliniğe özel fiyat: seçilmedi</option>' + clinicOptionsHtml(priceClinic) + "</select></label></div>" +
     '<div class="table-scroll"><table class="data-table"><thead><tr><th>İş türü</th><th class="num">Liste fiyatı</th>' + (key ? '<th class="num">' + escapeHtml(priceClinic) + " özel</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
     '<div class="table-footer"><span>Yeni iş türleri iş kaydında “Diğer” seçilerek eklenir ve burada otomatik görünür.</span></div></section>';
 }
@@ -577,7 +608,7 @@ function renderReports() {
     stat("Ortalama süre", avg == null ? "—" : avg.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " gün", onTimeRate == null ? "Kabulden teslime" : "Zamanında teslim %" + onTimeRate, "clock", "purple") + "</div>" +
     '<div class="report-grid"><section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Hekime göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.clinic).slice(0, 10), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Kliniğe göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.clinic).slice(0, 10), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Teknisyene göre</h2><p>' + label + " · teslim edilen üye</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.owner).sort((a, b) => b.units - a.units), "units", (r) => r.units + " üye · " + r.count + " iş") + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Aktif işler aşamaya göre</h2><p>Şu anki üretim yükü</p></div></div><div class="pad">' +
     bars(boardColumns.map((col) => ({ label: col.label, count: jobs.filter((job) => openStatus(job) && col.match.includes(job.status)).length })).filter((r) => r.count), "count", (r) => r.count + " iş") + "</div></section></div>";
@@ -593,10 +624,10 @@ function renderSettings() {
     '<label>Adres<textarea name="labAddress" rows="2" maxlength="300">' + escapeHtml(s.labAddress) + "</textarea></label>" +
     '<label>Vergi dairesi / No<input name="labTax" maxlength="80" value="' + escapeHtml(s.labTax) + '"></label>' +
     '<label>WhatsApp mesaj şablonu<textarea name="waTemplate" rows="3" maxlength="400" placeholder="Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}. Teslim: {teslim}. {lab}">' + escapeHtml(s.waTemplate) + "</textarea>" +
-    '<small class="field-hint">Kullanılabilir alanlar: {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
+    '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Yerel veriler</h2><p>Fiyatlar, hekim kartları ve tahsilatlar bu tarayıcıda saklanır. Başka cihazda kullanmak için yedeği taşıyın.</p></div></div>' +
-    '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Hekim kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Yerel veriler</h2><p>Fiyatlar, klinik kartları ve tahsilatlar sunucuda saklanır; tüm cihazlarda aynıdır. İsterseniz yedek alın.</p></div></div>' +
+    '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Klinik kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
     '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Yerel yedeği indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
     "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki Orilab sürümündeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
@@ -698,6 +729,7 @@ function onJobDialogOpen(job) {
   $("#job-form").elements.priceOverride.value = override ?? "";
   $("#job-tools").hidden = !job;
   syncClinicDatalist();
+  syncDoctorDatalist(job?.clinic || "");
   updatePricePreview();
 }
 function updatePricePreview() {
@@ -711,7 +743,7 @@ function updatePricePreview() {
     preview.innerHTML = "Bu iş için özel tutar: <b>" + fmtMoney(num(f.priceOverride.value)) + "</b>";
   } else if (unit) {
     const total = unit.price * units * (1 - discount / 100);
-    preview.innerHTML = (unit.special ? "Hekime özel fiyat" : "Liste fiyatı") + ": " + fmtMoney(unit.price) + " × " + units + (discount ? " − %" + discount + " iskonto" : "") + " = <b>" + fmtMoney(total) + "</b>";
+    preview.innerHTML = (unit.special ? "Kliniğe özel fiyat" : "Liste fiyatı") + ": " + fmtMoney(unit.price) + " × " + units + (discount ? " − %" + discount + " iskonto" : "") + " = <b>" + fmtMoney(total) + "</b>";
   } else {
     preview.innerHTML = type ? 'Bu iş türü için fiyat girilmemiş. <a href="#fiyatlar" data-close-link>Fiyat listesi</a>' : "İş türü seçildiğinde tutar hesaplanır.";
   }
@@ -726,7 +758,7 @@ function afterJobDeleted(id) {
 }
 function fillTemplate(job) {
   const tpl = S().settings.waTemplate || "Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}.{teslim_satir} {lab}";
-  return tpl.replaceAll("{hekim}", job.clinic || "").replaceAll("{hasta}", jobTitle(job)).replaceAll("{tur}", job.type || "")
+  return tpl.replaceAll("{hekim}", job.doctor || job.clinic || "").replaceAll("{klinik}", job.clinic || "").replaceAll("{hasta}", jobTitle(job)).replaceAll("{tur}", job.type || "")
     .replaceAll("{asama}", statuses[job.status] || "").replaceAll("{teslim}", job.due ? displayDate(job.due) : "-").replaceAll("{prova}", job.trial ? displayDate(job.trial) : "-")
     .replaceAll("{teslim_satir}", job.due && job.status !== "teslim" ? " Planlanan teslim: " + displayDate(job.due) + "." : "").replaceAll("{lab}", S().settings.labName || "");
 }
@@ -755,7 +787,7 @@ function printJob(job) {
   const teeth = parseTeeth(job.teeth);
   const chart = toothRows.map((row) => '<div class="p-teeth">' + row.map((t, i) => (i === 8 ? '<i class="p-mid"></i>' : "") + '<span class="' + (teeth.has(t) ? "on" : "") + '">' + t + "</span>").join("") + "</div>").join("");
   const amount = jobAmount(job);
-  const rows = [["Hekim / Klinik", job.clinic], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade],
+  const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);
   printHtml(printHeader("İş Emri No: " + job.id) + '<table class="p-table">' + rows.map(([k, v]) => "<tr><th>" + k + "</th><td>" + escapeHtml(v) + "</td></tr>").join("") + "</table>" +
@@ -796,7 +828,7 @@ function renderDashExtra() {
   box.innerHTML = '<section class="panel feature-card"><div class="panel-head"><div><h2>Haftalık akış</h2><p>Son 8 hafta gelen ve teslim edilen iş</p></div><a class="text-button" href="#raporlar">Raporlar ' + svg("chevron") + "</a></div>" +
     '<div class="pad"><div class="trend compact" role="img" aria-label="Son 8 hafta iş akışı">' + weeks.map((w) => '<div class="trend-col" title="' + w.label + " haftası: " + w.in + " gelen, " + w.out + ' teslim"><div class="trend-bars"><span class="t-in" style="height:' + (w.in / max * 100).toFixed(1) + '%"><i>' + (w.in || "") + '</i></span><span class="t-out" style="height:' + (w.out / max * 100).toFixed(1) + '%"><i>' + (w.out || "") + "</i></span></div><small>" + w.label + "</small></div>").join("") +
     '</div><ul class="calendar-legend legend-inline"><li class="lg-in">Gelen</li><li class="lg-out">Teslim</li></ul></div></section>' +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Hekim yükü</h2><p>En çok aktif işi olan hekimler</p></div><a class="text-button" href="#hekimler">Tümü ' + svg("chevron") + "</a></div>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinik yükü</h2><p>En çok aktif işi olan klinikler</p></div><a class="text-button" href="#hekimler">Tümü ' + svg("chevron") + "</a></div>" +
     '<div class="pad">' + bars(loadByClinic, "count", (r) => r.count + " iş") + '<div class="dash-foot"><span>Geciken iş: <b class="' + (late ? "text-debt" : "text-ok") + '">' + late + "</b></span><span>Bu ay ciro: <b>" + fmtMoney(monthRevenue) + "</b></span></div></div></section>";
 }
 
@@ -828,15 +860,17 @@ function openAccountDialog(role) {
   const clinic = role === "clinic";
   const pass = genPassword();
   openSideDialog(clinic ? "Klinik hesabı aç" : "Laboratuvar personeli ekle",
-    '<div class="form-grid">' + (clinic ? '<label>Klinik / hekim adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="İş kayıtlarındaki adla aynı yazın"></label>' : "") +
-    '<label>Yetkili ad soyad<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Dt. Ayşe Demir"' : " required") + '></label>' +
+    '<div class="form-grid">' + (clinic ? '<label>Klinik adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği"></label>' : "") +
+    '<label>' + (clinic ? "Yetkili kişi (opsiyonel)" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
     '<label>E-posta (giriş adı)<input name="email" type="email" required maxlength="100" autocomplete="off"></label>' +
     '<label>Telefon<input name="phone" type="tel" maxlength="20"></label>' +
     '<label>Şifre<input name="password" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
-    '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Klinik adı iş kayıtlarındaki Klinik / Hekim alanıyla aynıysa, o işler kliniğin ekranında otomatik görünür. " : "") +
+    (clinic ? '<label class="notes">Klinikteki hekimler (opsiyonel)<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
+    '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Hesap klinik adına açılır; klinikteki tüm hekimler bu hesabı kullanır. Klinik adı iş kayıtlarındaki Klinik alanıyla aynıysa o işler kliniğin ekranında görünür. " : "") +
     "Hesabı oluşturduktan sonra e-posta ve şifreyi kliniğe siz iletin.</p>",
     (form) => {
-      const data = { role, orgName: form.orgName?.value || "", name: form.name.value, email: form.email.value, phone: form.phone.value, password: form.password.value };
+      const data = { role, orgName: form.orgName?.value || "", name: form.name.value, email: form.email.value, phone: form.phone.value, password: form.password.value,
+        doctors: form.doctors ? form.doctors.value.split("\n").map((d) => d.trim()).filter(Boolean) : [] };
       Platform.createAccount(labSession.user, data).then(() => {
         $("#side-dialog").close();
         render();
@@ -901,6 +935,7 @@ function initFeatures() {
   const jobForm = $("#job-form");
   for (const name of ["clinic", "units", "priceOverride", "customType"]) jobForm.elements[name].addEventListener("input", updatePricePreview);
   jobForm.elements.type.addEventListener("change", updatePricePreview);
+  jobForm.elements.clinic.addEventListener("input", () => syncDoctorDatalist(jobForm.elements.clinic.value));
   jobForm.elements.teeth.addEventListener("change", () => { selectedTeeth.clear(); for (const t of parseTeeth(jobForm.elements.teeth.value)) selectedTeeth.add(t); if (!$("#tooth-chart").hidden) renderToothChart(); });
   $("#tooth-toggle").addEventListener("click", (event) => {
     const chart = $("#tooth-chart");
