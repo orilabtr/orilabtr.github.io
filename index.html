@@ -7,19 +7,19 @@
   <meta name="description" content="Orilab ile diş protez işlerini, provaları ve teslimatları takip edin.">
   <title>Orilab — İş Takibi</title>
   <meta name="protez-api-origin" content="https://protez-is-takibi-7k4m.formalibex256.chatgpt.site">
-  <link rel="icon" href="./icon.svg?v=orilab-48" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-48">
-  <link rel="stylesheet" href="./theme.css?v=orilab-48">
+  <link rel="icon" href="./icon.svg?v=orilab-49" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-49">
+  <link rel="stylesheet" href="./theme.css?v=orilab-49">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script src="./platform.js?v=orilab-48" defer></script>
-  <script src="./features.js?v=orilab-48" defer></script>
-  <script src="./app.js?v=orilab-48" defer></script>
+  <script src="./platform.js?v=orilab-49" defer></script>
+  <script src="./features.js?v=orilab-49" defer></script>
+  <script src="./app.js?v=orilab-49" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar" aria-label="Ana menü">
       <a class="brand" href="#panom">
-        <img class="brand-mark" src="./icon.svg?v=orilab-48" width="42" height="42" alt="">
+        <img class="brand-mark" src="./icon.svg?v=orilab-49" width="42" height="42" alt="">
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
@@ -170,17 +170,18 @@
       <div class="dialog-head"><h2 id="dialog-title">Yeni iş kaydı</h2><button class="icon-button" type="button" data-close aria-label="Kapat"><span data-icon="x"></span></button></div>
       <div class="dialog-body">
         <div id="job-edit-fields">
-          <div class="form-grid">
-            <label id="public-job-label">İş tanımı<input name="patientCode" maxlength="60" placeholder="Örn. Üst çene zirkon"></label>
-            <label>Klinik<input name="clinic" maxlength="100" list="clinic-options" autocomplete="off" placeholder="Örn. Merkez Diş Kliniği"></label>
-            <label>Hekim<input name="doctor" maxlength="80" list="doctor-options" autocomplete="off" placeholder="Örn. Dt. Ayşe Demir"></label>
-            <label>İş türü<select name="type" id="type-select"></select></label>
-            <label id="custom-type-label" hidden>İş türünü yazın<input name="customType" maxlength="80" placeholder="Örn. Ortodontik aparey"></label>
-            <label>Sorumlu teknisyen<input name="owner" maxlength="80" placeholder="Ad veya baş harfler"></label>
-            <label>Asistan<input name="assistant" maxlength="80" placeholder="Varsa asistanın adı" autocomplete="off"></label>
-            <label>Aşama<select name="status" id="form-status"></select></label>
-          </div>
-          <label class="checkbox"><input type="checkbox" name="temporary">Geçici protez gerekiyor</label>
+          <section class="jf-section">
+            <h3 class="jf-title"><span class="jf-num">1</span>İş bilgileri</h3>
+            <div class="form-grid">
+              <label id="public-job-label">Hasta / iş<input name="patientCode" maxlength="60" placeholder="Örn. Ayşe Yılmaz"></label>
+              <label>İş türü<select name="type" id="type-select"></select></label>
+              <label id="custom-type-label" hidden>İşi yazın<input name="customType" maxlength="80" placeholder="Örn. Ortodontik aparey"></label>
+              <label>Klinik<input name="clinic" maxlength="100" list="clinic-options" autocomplete="off" placeholder="Klinik seçin"></label>
+              <label>Hekim<input name="doctor" maxlength="80" list="doctor-options" autocomplete="off" placeholder="Hekim seçin"></label>
+              <label>Aşama<select name="status" id="form-status"></select></label>
+              <label class="checkbox jf-check"><input type="checkbox" name="temporary">Geçici protez gerekiyor</label>
+            </div>
+          </section>
           <section class="temporary-flow" id="temporary-flow" aria-labelledby="temporary-flow-title" hidden>
             <div class="temporary-flow-head">
               <h3 id="temporary-flow-title">Geçici iş akışı</h3>
@@ -191,27 +192,33 @@
               <button type="button" class="secondary" id="temporary-revise" hidden>Düzeltme istendi</button>
             </div>
           </section>
-          <section class="job-extra" id="job-extra-details" aria-labelledby="job-extra-title">
-            <h3 id="job-extra-title">Diğer iş ayrıntıları</h3>
-            <div class="form-grid job-dates">
-              <label>Bitim teslim tarihi<input type="date" name="due"></label>
+          <section class="jf-section" id="job-extra-details" aria-labelledby="job-extra-title">
+            <h3 class="jf-title" id="job-extra-title"><span class="jf-num">2</span>Tarih ve diş</h3>
+            <div class="form-grid jf-three">
+              <label>Giriş<input type="date" name="received"></label>
+              <label class="jf-due">Bitim<input type="date" name="due"></label>
               <label><span id="trial-date-label">Prova tarihi</span><input type="date" name="trial"></label>
             </div>
-            <div class="form-grid">
-              <label>Giriş tarihi<input type="date" name="received"></label>
-              <label>Diş numarası / Bölge<input name="teeth" maxlength="80" placeholder="Örn. 11–13 veya üst çene"></label>
-              <label>Üye / Adet<input name="units" type="number" min="1" step="1" inputmode="numeric" placeholder="Örn. 3"></label>
+            <div class="form-grid jf-three">
+              <label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 11–13"></label>
+              <label>Üye<input name="units" type="number" min="1" step="1" inputmode="numeric" placeholder="1"></label>
               <label>Renk<input name="shade" maxlength="30" placeholder="Örn. A2" list="shade-options"></label>
             </div>
             <button type="button" class="text-button tooth-toggle" id="tooth-toggle" aria-expanded="false" aria-controls="tooth-chart"><span data-icon="tooth"></span>Diş şemasından seç</button>
             <div class="tooth-chart" id="tooth-chart" hidden></div>
-            <div class="price-box">
-              <p id="price-preview" class="price-preview" aria-live="polite"></p>
-              <label>Bu işe özel tutar (₺)<input name="priceOverride" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Boş bırakılırsa fiyat listesinden hesaplanır"></label>
-            </div>
-            <label class="notes">Hekim notları<textarea name="doctorNotes" rows="3" maxlength="1000" placeholder="Örn. Prova uygun."></textarea></label>
-            <label class="notes">Üretim notları<textarea name="notes" rows="3" maxlength="1000" placeholder="Örn. A2 disk, kazıma sonrası kontrol"></textarea></label>
           </section>
+          <section class="jf-section">
+            <h3 class="jf-title"><span class="jf-num">3</span>Ekip ve notlar</h3>
+            <div class="form-grid">
+              <label>Teknisyen<input name="owner" maxlength="80" placeholder="Ad soyad"></label>
+              <label>Asistan<input name="assistant" maxlength="80" placeholder="Ad soyad" autocomplete="off"></label>
+            </div>
+            <div class="form-grid">
+              <label class="notes">Hekim notu<textarea name="doctorNotes" rows="3" maxlength="1000"></textarea></label>
+              <label class="notes">Üretim notu<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+            </div>
+          </section>
+          <p id="price-preview" class="price-preview jf-price" aria-live="polite"></p>
           <div class="job-tools" id="job-tools" hidden>
             <button type="button" class="secondary" id="job-print"><span data-fx="printer"></span>İş emri yazdır</button>
             <button type="button" class="secondary" id="job-whatsapp"><span data-fx="message"></span>Kliniğe WhatsApp ile bildir</button>

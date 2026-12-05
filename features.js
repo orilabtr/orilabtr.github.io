@@ -729,8 +729,6 @@ function onJobDialogOpen(job) {
   for (const t of parseTeeth(job?.teeth)) selectedTeeth.add(t);
   $("#tooth-chart").hidden = true;
   $("#tooth-toggle").setAttribute("aria-expanded", "false");
-  const override = job ? S().jobPrices[job.id] : null;
-  $("#job-form").elements.priceOverride.value = override ?? "";
   $("#job-tools").hidden = !job;
   syncClinicDatalist();
   syncDoctorDatalist(job?.clinic || "");
@@ -743,20 +741,16 @@ function updatePricePreview() {
   const unit = unitPrice(f.clinic.value, type);
   const discount = unit && !unit.special ? Number(S().clinics[clinicKey(f.clinic.value)]?.discount || 0) : 0;
   const preview = $("#price-preview");
-  if (f.priceOverride.value !== "") {
-    preview.innerHTML = "Bu iş için özel tutar: <b>" + fmtMoney(num(f.priceOverride.value)) + "</b>";
-  } else if (unit) {
+  if (unit) {
     const total = unit.price * units * (1 - discount / 100);
-    preview.innerHTML = (unit.special ? "Kliniğe özel fiyat" : "Liste fiyatı") + ": " + fmtMoney(unit.price) + " × " + units + (discount ? " − %" + discount + " iskonto" : "") + " = <b>" + fmtMoney(total) + "</b>";
+    preview.innerHTML = "<span>Tutar</span><small>" + fmtMoney(unit.price) + " × " + units + (discount ? " − %" + discount : "") + "</small><b>" + fmtMoney(total) + "</b>";
+    preview.hidden = false;
   } else {
-    preview.innerHTML = type ? 'Bu iş türü için fiyat girilmemiş. <a href="#fiyatlar" data-close-link>Fiyat listesi</a>' : "İş türü seçildiğinde tutar hesaplanır.";
+    preview.innerHTML = "";
+    preview.hidden = true;
   }
 }
-function afterJobSaved(saved) {
-  const value = $("#job-form").elements.priceOverride.value;
-  if (value === "") delete S().jobPrices[saved.id]; else S().jobPrices[saved.id] = num(value);
-  localStore.save();
-}
+function afterJobSaved() {}
 function afterJobDeleted(id) {
   if (id in S().jobPrices) { delete S().jobPrices[id]; localStore.save(); }
 }
@@ -937,7 +931,7 @@ function initFeatures() {
     reader.readAsText(event.target.files[0]);
   });
   const jobForm = $("#job-form");
-  for (const name of ["clinic", "units", "priceOverride", "customType"]) jobForm.elements[name].addEventListener("input", updatePricePreview);
+  for (const name of ["clinic", "units", "customType"]) jobForm.elements[name].addEventListener("input", updatePricePreview);
   jobForm.elements.type.addEventListener("change", updatePricePreview);
   jobForm.elements.clinic.addEventListener("input", () => syncDoctorDatalist(jobForm.elements.clinic.value));
   jobForm.elements.teeth.addEventListener("change", () => { selectedTeeth.clear(); for (const t of parseTeeth(jobForm.elements.teeth.value)) selectedTeeth.add(t); if (!$("#tooth-chart").hidden) renderToothChart(); });

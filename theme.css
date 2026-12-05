@@ -207,6 +207,47 @@ optgroup option { font-weight: 400; color: var(--ink); }
 .timeline .tl-end.tl-reached .tl-dot { background: var(--bordo); }
 .timeline small { display: block; }
 
+/* ---------- Laboratuvar iş formu ---------- */
+#job-dialog .dialog-head { background: linear-gradient(90deg, var(--lila), var(--bordo)) top / 100% 4px no-repeat, #fff; }
+#job-dialog .dialog-body { background: var(--canvas); }
+#job-dialog .dialog-head h2 { color: var(--navy); }
+.jf-section { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+.jf-title { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 14px; font-weight: 700; color: var(--navy); }
+.jf-num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lila); color: #fff; font-size: 12px; font-weight: 700; }
+.jf-three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
+.jf-check { align-self: end; min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.jf-due { color: var(--bordo) !important; }
+.jf-due input { border-color: #e2b8c5 !important; }
+.jf-section .notes { margin-top: 0; }
+.jf-section .form-grid + .form-grid { margin-top: 12px; }
+.jf-section .jf-three + .jf-three { margin-top: 0; }
+.jf-section .notes textarea { min-height: 76px; }
+.jf-section .tooth-toggle { color: var(--lila); }
+.jf-price { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--lila-soft); border: 1px solid #ddd5f5; color: var(--navy); }
+.jf-price span { font-weight: 600; }
+.jf-price small { color: var(--muted); }
+.jf-price b { margin-left: auto; font-size: 18px; color: var(--bordo); }
+#job-dialog .temporary-flow { border-color: #ddd5f5; background: var(--lila-soft); border-radius: 12px; margin-bottom: 12px; }
+#job-dialog .dialog-footer { background: #fff; }
+@media (max-width: 720px) { .jf-three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---------- Lila ve bordo vurgular ---------- */
+.date-line { color: var(--lila); font-weight: 600; }
+.metric-icon, .panel-icon { background: var(--lila-soft) !important; color: var(--lila) !important; }
+.metric:nth-child(3n+2) .metric-icon { background: var(--bordo-soft) !important; color: var(--bordo) !important; }
+.metric-number { color: var(--navy); }
+thead { background: #f8f6fd; }
+th { color: #6d63a6; }
+.chip[aria-pressed="true"] { background: var(--lila); border-color: var(--lila); color: #fff; }
+.chip[aria-pressed="true"] b { color: #f1eefb; }
+.secondary:hover:not(:disabled) { border-color: #cbc2ee; color: var(--navy); background: var(--lila-soft); }
+.text-button { color: var(--lila); }
+.panel-head h2 { color: var(--navy); }
+.uc-avatar { background: var(--bordo-soft); color: var(--bordo); }
+.board-col header { border-top: 3px solid var(--lila); border-radius: 10px 10px 0 0; }
+.board-card .board-date { color: var(--navy); }
+.badge.status-hazir, .badge.status-teslim { background: var(--bordo-soft); color: var(--bordo); }
+
 /* ---------- Bordo vurgular ---------- */
 .date-late, .is-late .board-date { color: var(--bordo); }
 .tag-soft { background: var(--lila-soft); color: var(--teal-dark); }
