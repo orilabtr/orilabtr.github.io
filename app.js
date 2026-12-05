@@ -735,7 +735,7 @@ const statusEntries = Object.entries(statuses);
 const activeStatusOptions = statusEntries.filter(([key]) => key !== "teslim").map(renderStatusOption).join("");
 const temporaryStatusOptions = statusEntries.filter(([key]) => temporaryPendingStages.has(key)).map(renderStatusOption).join("");
 $("#form-status").innerHTML = statusEntries.map(renderStatusOption).join("");
-$("#type-select").innerHTML = '<option value="">Seçilmedi</option>' + Platform.workTypeOptions() + '<option value="__custom">Diğer (kendim yazayım)</option>';
+$("#type-select").innerHTML = '<option value="">Seçilmedi</option>' + Platform.workTypeOptions() + '<option value="__custom">Diğer</option>';
 controls.type.addEventListener("change", () => {
   setCustomType();
   if (temporaryTypes.has(controls.type.value)) {

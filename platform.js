@@ -37,9 +37,9 @@ const Platform = (() => {
     ["uretim", "Bitim"], ["prova", "Prova"], ["hazir", "Hazır"], ["teslim", "Teslim"]
   ];
   const WORK_TYPE_GROUPS = [
-    ["Sabit protez", ["Diş üstü zirkon", "Monolitik zirkon", "E.max (lityum disilikat)", "Lamine veneer", "Metal destekli porselen", "İnley / Onley", "Maryland", "Post-core"]],
+    ["Sabit protez", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "İnley / Onley", "Maryland", "Post-core"]],
     ["İmplant", ["İmplant üstü zirkon", "İmplant üstü metal porselen", "İmplant üstü hibrit", "Kişiye özel abutment", "İmplant destekli overdenture"]],
-    ["Hareketli protez", ["Total protez", "Bölümlü protez", "Esnek (flexible) protez", "Tamir / Besleme"]],
+    ["Hareketli protez", ["Total protez", "Bölümlü protez", "Esnek protez", "Tamir / Besleme"]],
     ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
     ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Cerrahi rehber", "Mock-up / Wax-up"]]
   ];

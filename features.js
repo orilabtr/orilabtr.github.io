@@ -861,11 +861,11 @@ function openAccountDialog(role) {
   const pass = genPassword();
   openSideDialog(clinic ? "Klinik hesabı aç" : "Laboratuvar personeli ekle",
     '<div class="form-grid">' + (clinic ? '<label>Klinik adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği"></label>' : "") +
-    '<label>' + (clinic ? "Yetkili kişi (opsiyonel)" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
+    '<label>' + (clinic ? "Yetkili kişi" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
     '<label>E-posta (giriş adı)<input name="email" type="email" required maxlength="100" autocomplete="off"></label>' +
     '<label>Telefon<input name="phone" type="tel" maxlength="20"></label>' +
     '<label>Şifre<input name="password" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
-    (clinic ? '<label class="notes">Klinikteki hekimler (opsiyonel)<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
+    (clinic ? '<label class="notes">Klinikteki hekimler<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
     '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Hesap klinik adına açılır; klinikteki tüm hekimler bu hesabı kullanır. Klinik adı iş kayıtlarındaki Klinik alanıyla aynıysa o işler kliniğin ekranında görünür. " : "") +
     "Hesabı oluşturduktan sonra e-posta ve şifreyi kliniğe siz iletin.</p>",
     (form) => {

@@ -192,15 +192,15 @@
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +
       '<label>Hekim<input name="doctor" required maxlength="80" list="nj-doctors" autocomplete="off" placeholder="Hekim seçin veya yazın"><datalist id="nj-doctors">' + clinicDoctors().map((d) => '<option value="' + esc(d) + '">').join("") + "</datalist></label>" +
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
-      '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer (kendim yazayım)</option></select></label>' +
+      '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label>' +
-      '<details class="nj-more"><summary>Ek ayrıntılar <span class="opt">(isteğe bağlı)</span></summary>' +
-      '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü (kurye)</label></fieldset>' +
+      '<details class="nj-more"><summary>Ek ayrıntılar</summary>' +
+      '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü</label></fieldset>' +
       '<label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label>' +
       '<label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label></details></div>' +
-      '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin (FDI). Seçim, iş emrine ve üye sayısına yazılır.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
+      '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
       '<label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 14-16 veya üst çene"></label>' +
       '<label>Hekim notu<textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label></div></div>' +
       '<p class="form-error" id="nj-error" role="alert" hidden></p><div class="dialog-footer"><a class="secondary" href="#ozet">Vazgeç</a><button class="primary" type="submit">' + ico("send") + "İşi laboratuvara gönder</button></div></form>";
