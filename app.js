@@ -32,11 +32,7 @@ const temporaryNext = {
   gecici_duzeltme: ["gecici", "Düzeltilen geçiciyi hazırla"],
   hekim_onay: ["kazima", "Kazımaya al"]
 };
-const types = [
-  "İmplant üstü zirkon", "Diş üstü zirkon", "Total protez", "Diş üstü geçici",
-  "İmplant üstü geçici", "Bölümlü protez", "Metal destekli porselen",
-  "İmplant üstü hibrit", "Tamir / Besleme"
-];
+const types = Platform.WORK_TYPES;
 const pages = {
   panom: ["Genel bakış", "Laboratuvar panosu", "İş kabulden teslimata, tüm protez işlerinizi takip edin."],
   isler: ["İş takibi", "İş takibi", "Aktif kayıtları arayın, düzenleyin ve üretim aşamalarını güncelleyin."],
@@ -739,8 +735,7 @@ const statusEntries = Object.entries(statuses);
 const activeStatusOptions = statusEntries.filter(([key]) => key !== "teslim").map(renderStatusOption).join("");
 const temporaryStatusOptions = statusEntries.filter(([key]) => temporaryPendingStages.has(key)).map(renderStatusOption).join("");
 $("#form-status").innerHTML = statusEntries.map(renderStatusOption).join("");
-$("#type-select").innerHTML = '<option value="">Seçilmedi</option>' + types.map((type) =>
-  "<option>" + type + "</option>").join("") + '<option value="__custom">Diğer</option>';
+$("#type-select").innerHTML = '<option value="">Seçilmedi</option>' + Platform.workTypeOptions() + '<option value="__custom">Diğer (kendim yazayım)</option>';
 controls.type.addEventListener("change", () => {
   setCustomType();
   if (temporaryTypes.has(controls.type.value)) {

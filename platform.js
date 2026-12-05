@@ -36,8 +36,16 @@ const Platform = (() => {
     ["talep", "Talep"], ["kabul", "Kabul"], ["tasarim", "Tasarım"], ["kazima", "Kazıma"], ["sinter", "Sinter"],
     ["uretim", "Bitim"], ["prova", "Prova"], ["hazir", "Hazır"], ["teslim", "Teslim"]
   ];
-  const WORK_TYPES = ["Diş üstü zirkon", "İmplant üstü zirkon", "E.max (lityum disilikat)", "Metal destekli porselen", "İmplant üstü hibrit",
-    "Total protez", "Bölümlü protez", "Diş üstü geçici", "İmplant üstü geçici", "Maryland", "Gece plağı", "Tamir / Besleme"];
+  const WORK_TYPE_GROUPS = [
+    ["Sabit protez", ["Diş üstü zirkon", "Monolitik zirkon", "E.max (lityum disilikat)", "Lamine veneer", "Metal destekli porselen", "İnley / Onley", "Maryland", "Post-core"]],
+    ["İmplant", ["İmplant üstü zirkon", "İmplant üstü metal porselen", "İmplant üstü hibrit", "Kişiye özel abutment", "İmplant destekli overdenture"]],
+    ["Hareketli protez", ["Total protez", "Bölümlü protez", "Esnek (flexible) protez", "Tamir / Besleme"]],
+    ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
+    ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Cerrahi rehber", "Mock-up / Wax-up"]]
+  ];
+  const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
+  const workTypeOptions = (selected) => WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' +
+    list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
 
   /* --- Oturum anahtarı --- */
   const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
@@ -189,7 +197,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };

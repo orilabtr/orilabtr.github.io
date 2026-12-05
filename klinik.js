@@ -192,11 +192,14 @@
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +
       '<label>Hekim<input name="doctor" required maxlength="80" list="nj-doctors" autocomplete="off" placeholder="Hekim seçin veya yazın"><datalist id="nj-doctors">' + clinicDoctors().map((d) => '<option value="' + esc(d) + '">').join("") + "</datalist></label>" +
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
-      '<label>İş türü<select name="type" required><option value="">Seçin</option>' + Platform.WORK_TYPES.map((t) => "<option>" + t + "</option>").join("") + "</select></label>" +
+      '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer (kendim yazayım)</option></select></label>' +
+      '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
+      '<label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label>' +
+      '<details class="nj-more"><summary>Ek ayrıntılar <span class="opt">(isteğe bağlı)</span></summary>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü (kurye)</label></fieldset>' +
-      '<div class="nj-row"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label>Prova tarihi <span class="opt">(opsiyonel)</span><input name="trial" type="date" min="' + todayIso() + '"></label></div>' +
-      '<label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label></div>' +
+      '<label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label>' +
+      '<label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label></details></div>' +
       '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin (FDI). Seçim, iş emrine ve üye sayısına yazılır.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
       '<label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 14-16 veya üst çene"></label>' +
       '<label>Hekim notu<textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label></div></div>' +
@@ -313,6 +316,11 @@
   $("#nav-overlay").addEventListener("click", () => setMenu(false));
   document.addEventListener("change", (e) => {
     if (e.target.id === "list-doctor") { listDoctor = e.target.value; render(); }
+    if (e.target.id === "nj-type") {
+      const other = e.target.value === "__other";
+      $("#nj-other").hidden = !other;
+      if (other) $("#nj-other input").focus();
+    }
   });
   document.addEventListener("input", (e) => {
     if (e.target.id === "list-search") { listQuery = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#list-search"); i.focus(); i.setSelectionRange(pos, pos); }
@@ -327,6 +335,8 @@
       if (!f.doctor.value.trim()) return fail(f.doctor, "İşi gönderen hekimi seçin veya yazın.");
       if (!f.patientCode.value.trim()) return fail(f.patientCode, "Hasta adı veya kodunu girin.");
       if (!f.type.value) return fail(f.type, "İş türünü seçin.");
+      const type = f.type.value === "__other" ? f.otherType.value.trim().replace(/\s+/g, " ") : f.type.value;
+      if (!type) return fail(f.otherType, "Yapılacak işi yazın.");
       if (!f.due.value) return fail(f.due, "İstenen teslim tarihini seçin.");
       if (!f.teeth.value.trim() && !draftTeeth.size) return fail(f.teeth, "Diş şemasından seçin veya bölgeyi yazın.");
       const submit = form.querySelector('[type="submit"]');
@@ -334,7 +344,7 @@
       let job;
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
-          doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type: f.type.value, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || 1,
+          doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || 1,
           impression: f.impression.value, due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
