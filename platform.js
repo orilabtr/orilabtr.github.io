@@ -24,7 +24,7 @@ const Platform = (() => {
     gecici_goruldu: { label: "Geçici prova görüldü", short: "Geçici prova", anim: "check", group: "prova" },
     gecici_duzeltme: { label: "Geçici düzeltiliyor", short: "Düzeltme", anim: "design", group: "gecici" },
     hekim_onay: { label: "Hekim onayladı", short: "Onaylandı", anim: "check", group: "tasarim" },
-    kazima: { label: "Frezede kazınıyor", short: "Kazıma", anim: "mill", group: "kazima", hours: 2 },
+    kazima: { label: "İş kazımada", short: "Kazıma", anim: "mill", group: "kazima", hours: 2 },
     sinter: { label: "Sinter fırınında", short: "Sinter", anim: "furnace", group: "sinter", hours: 13 },
     uretim: { label: "Üretimde", short: "Üretimde", anim: "brush", group: "uretim" },
     prova: { label: "Provaya gönderildi", short: "Prova", anim: "truck", group: "prova" },
@@ -88,14 +88,12 @@ const Platform = (() => {
   };
   const DESIGN = { total: "Ölçü ve model hazırlanıyor", bolumlu: "Ölçü ve model hazırlanıyor", esnek: "Ölçü ve model hazırlanıyor", tamir: "Protez inceleniyor",
     plak: "Model hazırlanıyor", bar: "Bar tasarımı yapılıyor", hibrit: "Hibrit tasarımı yapılıyor" };
-  const MILLING = { bar: "Bar frezede kazınıyor", hibrit: "Alt yapı frezede kazınıyor", abutment: "Abutment frezede kazınıyor", implant: "Kron frezede kazınıyor", seramik: "Frezede kazınıyor" };
   /** Bir işin şu anki aşaması: başlık (Üretimde), iş türüne göre açıklama ve animasyon */
   function stageView(job) {
     const base = STAGES[job.status] || { label: job.status, short: job.status, anim: "inbox" };
     const fam = typeFamily(job.type);
     if (job.status === "uretim") { const p = PRODUCTION[fam]; return { ...base, detail: p ? p[0] : "İşiniz üretim aşamasında", anim: p ? p[1] : "brush" }; }
     if (job.status === "tasarim" && DESIGN[fam]) return { ...base, label: fam === "tamir" ? "İnceleniyor" : "Hazırlık yapılıyor", detail: DESIGN[fam], anim: fam === "plak" ? "plate" : ["total", "bolumlu", "esnek", "tamir"].includes(fam) ? "denture" : "design" };
-    if (job.status === "kazima" && MILLING[fam]) return { ...base, detail: MILLING[fam] };
     return base;
   }
 
