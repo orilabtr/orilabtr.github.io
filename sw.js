@@ -1,6 +1,6 @@
 /* Orilab service worker: uygulama kabuğu önbelleği + anlık bildirimler */
 "use strict";
-const CACHE = "orilab-shell-v6";
+const CACHE = "orilab-shell-v7";
 const SHELL = ["./giris.html", "./index.html", "./klinik.html", "./icon.svg", "./icon-192.png"];
 
 self.addEventListener("install", (e) => {
