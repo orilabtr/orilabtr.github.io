@@ -547,6 +547,7 @@ const actions = {
   },
   async importJobs(store, me, a) {
     requireLab(me);
+    if (!me.user.admin) throw new ApiError("Eski kayıtları yalnızca yönetici hesabı içe aktarabilir.", 403);
     const added = await importLegacy(store, me.org, a.jobs);
     await store.commit();
     return added;

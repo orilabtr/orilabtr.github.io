@@ -456,3 +456,5 @@ input[type="checkbox"] { accent-color: var(--lila); }
 .audit-list b { font-weight: 600; }
 .audit-list span { color: #33364a; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .audit-list li { grid-template-columns: 1fr; } .audit-list time { grid-row: auto; } }
+
+.side-nav a[hidden] { display: none !important; }

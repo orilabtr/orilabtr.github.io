@@ -6,7 +6,7 @@
 
 /* Platform modu: hesaplar ve işler Platform katmanından gelir (eski sunucuya bağlanılmaz). */
 const DEMO = true;
-const featurePages = new Set(["teslimat", "pano", "hekimler", "cari", "fiyatlar", "raporlar", "ayarlar", "hesaplar"]);
+const featurePages = new Set(["yedekleme", "teslimat", "pano", "hekimler", "cari", "fiyatlar", "raporlar", "ayarlar", "hesaplar"]);
 const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
 const fmtMoney = (value) => value == null || Number.isNaN(value) ? "—" : money.format(value);
 const clinicKey = (name) => String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
@@ -149,6 +149,7 @@ async function demoReady() {
     throw new Error("Oturum gerekli");
   }
   if (!demoSynced) { demoSynced = true; localStore.syncFromServer(); }
+  syncAdminNav();
   if (S().settings.labName === "Orilab" && labSession.org.name) { S().settings.labName = labSession.org.name; localStore.save(); }
   return labSession;
 }
@@ -367,7 +368,7 @@ function renderFeature(page) {
   const active = document.activeElement;
   if (root.contains(active) && active.matches("input, select, textarea")) return;
   syncClinicDatalist();
-  const renderers = { teslimat: renderDelivery, pano: renderBoard, hekimler: renderClinics, cari: renderLedgerPage, fiyatlar: renderPrices, raporlar: renderReports, ayarlar: renderSettings, hesaplar: renderAccounts };
+  const renderers = { yedekleme: renderBackupPage, teslimat: renderDelivery, pano: renderBoard, hekimler: renderClinics, cari: renderLedgerPage, fiyatlar: renderPrices, raporlar: renderReports, ayarlar: renderSettings, hesaplar: renderAccounts };
   root.innerHTML = renderers[page]();
   if (page === "pano") bindBoard();
 }
@@ -779,9 +780,8 @@ document.addEventListener("click", async (e) => {
   }
 });
 function renderSettings() {
-  setTimeout(() => { loadBackups(); Platform.mountAppCard($("#app-card"), notify); }, 0);
+  setTimeout(() => Platform.mountAppCard($("#app-card"), notify), 0);
   const s = S().settings;
-  const counts = { payments: S().payments.length, clinics: Object.keys(S().clinics).length, prices: Object.keys(S().prices).length };
   return '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
     '<form id="settings-form" class="pad form-stack"><div class="form-grid"><label>Laboratuvar adı<input name="labName" maxlength="80" value="' + escapeHtml(s.labName) + '"></label>' +
     '<label>Telefon<input name="labPhone" maxlength="30" value="' + escapeHtml(s.labPhone) + '"></label></div>' +
@@ -794,12 +794,34 @@ function renderSettings() {
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; yeni iş ve klinik hareketleri anında bildirim olarak gelsin.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
+    "</div>";
+}
+/* ---------- Yedekleme (yalnızca yönetici hesabı) ---------- */
+const isAdmin = () => !!labSession?.user?.admin;
+/** Menüdeki "Yedekleme" bağlantısı yalnızca yöneticiye görünür */
+function syncAdminNav() {
+  const link = document.querySelector('.side-nav [data-page="yedekleme"]');
+  if (link) link.hidden = !isAdmin();
+}
+function renderBackupPage() {
+  syncAdminNav();
+  if (!isAdmin()) return '<section class="panel feature-card"><p class="small-empty pad">Yedekleme bölümünü yalnızca yönetici hesabı kullanabilir.</p></section>';
+  setTimeout(loadBackups, 0);
+  const counts = { payments: S().payments.length, clinics: Object.keys(S().clinics).length, prices: Object.keys(S().prices).length };
+  const active = jobs.filter((j) => j.status !== "teslim").length;
+  return '<div class="two-col">' +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>İş yedeği</h2><p>Bütün işler ve aşama geçmişi tek dosyada (JSON). İstediğiniz an indirip saklayabilirsiniz.</p></div></div>' +
+    '<div class="pad form-stack"><div class="mini-stats"><div><small>Toplam iş</small><b>' + jobs.length + '</b></div><div><small>Aktif</small><b>' + active + '</b></div><div><small>Teslim edilen</small><b>' + (jobs.length - active) + "</b></div></div>" +
+    '<div class="side-actions"><button type="button" class="primary" id="backup-jobs">' + svg("archive") + "İş yedeğini indir</button></div></div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>İş listesini indir (CSV)</h2><p>Excel’de açılabilen tablo. Hangi işlerin ineceğini seçin.</p></div></div>' +
+    '<div class="pad form-stack"><label>İşler<select id="csv-scope"><option value="all">Tüm işler</option><option value="active">Aktif işler</option><option value="done">Teslim edilen işler</option></select></label>' +
+    '<div class="side-actions"><button type="button" class="secondary" id="csv-export">' + svg("download") + "CSV indir</button></div></div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Otomatik sunucu yedekleri</h2><p>Tüm veriler sunucuda saklanır ve her gece 03:00’te otomatik yedeklenir. Son 30 günün yedeği tutulur.</p></div></div>' +
     '<div class="pad form-stack"><ul class="plain-list backup-list" id="backup-list"><li class="small-empty">Yükleniyor…</li></ul>' +
     (labSession?.user?.admin ? '<div class="side-actions"><button type="button" class="secondary" id="backup-now">' + svg("download") + "Şimdi yedekle</button></div>" : '<p class="field-hint">Yedekleri yönetici hesabı indirebilir.</p>') + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat, cari ve tahsilat verileri</h2><p>Sunucuda saklanır, tüm cihazlarda aynıdır. İki cihaz aynı anda kaydederse ikisinin değişikliği de korunur.</p></div></div>' +
     '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Klinik kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
-    '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Yerel yedeği indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
+    '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Fiyat ve cari yedeğini indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
     "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki Orilab sürümündeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
     '<div class="pad form-stack"><div class="side-actions"><button type="button" class="secondary" id="legacy-fetch">' + svg("download") + 'Eski sunucudan çek</button>' +
@@ -1353,6 +1375,12 @@ function initFeatures() {
       localStore.save(); notify("Tahsilat silindi."); render();
     }
     if (el.id === "local-export") exportLocal();
+    if (el.id === "backup-jobs" && isAdmin()) downloadBackup(el);
+    if (el.id === "csv-export" && isAdmin()) {
+      const scope = $("#csv-scope")?.value || "all";
+      const list = jobs.filter((j) => scope === "all" || (scope === "done" ? j.status === "teslim" : j.status !== "teslim")).sort((a, b) => b.id - a.id);
+      if (!list.length) notify("Bu seçimde iş yok."); else exportCsv(list);
+    }
     if (el.id === "print-report") { const panel = $("#feature-panel").innerHTML; printHtml(printHeader("Rapor · " + periodRange(reportPeriod)[2]) + '<div class="p-report">' + panel + "</div>"); }
   });
   const panel = $("#feature-panel");

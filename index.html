@@ -13,20 +13,20 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Orilab">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="./icon.svg?v=orilab-63" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-63">
-  <link rel="stylesheet" href="./theme.css?v=orilab-63">
+  <link rel="icon" href="./icon.svg?v=orilab-64" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-64">
+  <link rel="stylesheet" href="./theme.css?v=orilab-64">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script src="./platform.js?v=orilab-63" defer></script>
-  <script src="./files.js?v=orilab-63" defer></script>
-  <script src="./features.js?v=orilab-63" defer></script>
-  <script src="./app.js?v=orilab-63" defer></script>
+  <script src="./platform.js?v=orilab-64" defer></script>
+  <script src="./files.js?v=orilab-64" defer></script>
+  <script src="./features.js?v=orilab-64" defer></script>
+  <script src="./app.js?v=orilab-64" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar" aria-label="Ana menü">
       <a class="brand" href="#panom">
-        <img class="brand-mark" src="./icon.svg?v=orilab-63" width="42" height="42" alt="">
+        <img class="brand-mark" src="./icon.svg?v=orilab-64" width="42" height="42" alt="">
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
@@ -45,6 +45,7 @@
         <a href="#raporlar" data-page="raporlar"><span data-fx="chart"></span>Raporlar</a>
         <a href="#hesaplar" data-page="hesaplar"><span data-fx="key"></span>Klinik hesapları</a>
         <a href="#ayarlar" data-page="ayarlar"><span data-fx="settings"></span>Ayarlar</a>
+        <a href="#yedekleme" data-page="yedekleme" hidden><span data-icon="archive"></span>Yedekleme</a>
         <a class="guide-link" href="#kilavuz" data-page="kilavuz"><span data-icon="help"></span>Nasıl kullanılır?</a>
       </nav>
     </aside>
@@ -83,10 +84,6 @@
           <section class="panel job-panel" id="job-panel" aria-labelledby="jobs-title">
             <div class="panel-head">
               <div><h2 id="jobs-title">İş kayıtları</h2><p id="jobs-subtitle">Laboratuvarınızdaki işlerin güncel durumu</p></div>
-              <div class="panel-actions">
-                <button class="secondary export" type="button" id="export"><span data-icon="download"></span><span>CSV indir</span></button>
-                <button class="secondary export" type="button" id="backup" title="Tüm işlerin ve aşama geçmişinin yedeğini indir"><span data-icon="archive"></span><span>Yedek al</span></button>
-              </div>
             </div>
             <div class="filters">
               <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="İş, klinik veya asistan ara" aria-label="İş kayıtlarında ara"></label>
@@ -155,8 +152,8 @@
             <p><strong>Hekim notları</strong> alanına provalarla ilgili geri bildirimi, <strong>Üretim notları</strong> alanına üretim ayrıntılarını girin.</p>
           </article>
           <article class="panel guide-card">
-            <div class="guide-heading"><span class="panel-icon" data-icon="download"></span><h2>Listeyi indirin ve yedek alın</h2></div>
-            <p><strong>CSV indir</strong> seçili görünümdeki işleri tablo olarak indirir. <strong>Yedek al</strong> bütün işleri ve aşama geçmişini içeren bir JSON dosyası oluşturur. Yedeği, erişimini kontrol ettiğiniz bir yerde saklayın.</p>
+            <div class="guide-heading"><span class="panel-icon" data-icon="download"></span><h2>Yedekleme</h2></div>
+            <p>Tüm yedekleme işlemleri menünün en altındaki <strong>Yedekleme</strong> bölümündedir ve yalnızca yönetici hesabında görünür. Oradan iş yedeğini (JSON) ve iş listesini (CSV) indirebilir, otomatik sunucu yedeklerine ulaşabilir, fiyat ve cari verilerini geri yükleyebilirsiniz.</p>
           </article>
           <article class="panel guide-card">
             <div class="guide-heading"><span class="panel-icon" data-fx="wallet"></span><h2>Fiyat, cari hesap ve raporlar</h2></div>

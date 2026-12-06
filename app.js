@@ -46,7 +46,8 @@ const pages = {
   cari: ["Cari & tahsilat", "Cari hesap ve tahsilat", "Teslim edilen işlerin tutarını, tahsilatları ve klinik bakiyelerini izleyin."],
   fiyatlar: ["Fiyat listesi", "Fiyat listesi", "İş türlerine göre birim fiyatlar ve kliniğe özel fiyatlar."],
   raporlar: ["Raporlar", "Raporlar", "Ciro, iş türü, klinik, hekim ve teknisyen bazında laboratuvar performansı."],
-  ayarlar: ["Ayarlar", "Ayarlar", "Laboratuvar bilgileri, mesaj şablonu, yedek ve eski kayıtları içe aktarma."],
+  ayarlar: ["Ayarlar", "Ayarlar", "Laboratuvar bilgileri, logo, mesaj şablonu, telefon uygulaması ve bildirimler."],
+  yedekleme: ["Yedekleme", "Yedekleme", "Tüm yedekler, CSV dışa aktarma ve geri yükleme tek yerde. Yalnızca yönetici hesabı görür."],
   hesaplar: ["Klinik hesapları", "Klinik hesapları", "Kliniklere ve personele giriş hesabı açın, şifre yenileyin, hesap kapatın."]
 };
 const scheduleKinds = {
@@ -195,7 +196,6 @@ function showConnection() {
   $("#load-error").hidden = !loadFailure || selectedPage === "kilavuz";
   $("#load-error-text").textContent = loadFailure;
   $(".new-button").disabled = !ready || !!loadFailure;
-  $("#backup").disabled = !ready || !!loadFailure;
 }
 
 function renderMetrics() {
@@ -282,7 +282,6 @@ function renderJobs() {
   }
   $("#result-count").textContent = list.length > visible.length ? visible.length + " / " + list.length + " kayıt" : list.length + " kayıt";
   $("#more-jobs").hidden = list.length <= visible.length;
-  $("#export").disabled = !list.length;
   if (focusedJob) $("#jobs").querySelector('[data-job="' + focusedJob + '"]')?.focus({ preventScroll: true });
 }
 
@@ -726,7 +725,7 @@ function downloadFile(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportCsv() {
+function exportCsv(source = filteredJobs()) {
   const columns = ["İş tanımı", "Klinik", "Hekim", "İş türü", "Giriş", "Bitim tarihi", "Geçici prova teslim tarihi", "Prova tarihi", "Aşama", "Teknisyen", "Asistan", "Diş / Bölge", "Adet", "Renk", "Geçici", "Üretim notları", "Hekim notları"];
   const cells = (job) => {
     const temporary = hasTemporary(job);
@@ -738,13 +737,12 @@ function exportCsv() {
     if (/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(cell)) cell = "'" + cell;
     return '"' + cell.replaceAll('"', '""') + '"';
   };
-  const content = "\uFEFF" + [columns, ...filteredJobs().map(cells)].map((row) => row.map(quote).join(";")).join("\r\n");
+  const content = "\uFEFF" + [columns, ...source.map(cells)].map((row) => row.map(quote).join(";")).join("\r\n");
   downloadFile(new Blob([content], { type: "text/csv;charset=utf-8" }), "orilab-isleri-" + today + ".csv");
 }
 
-async function downloadBackup() {
-  const button = $("#backup");
-  button.disabled = true;
+async function downloadBackup(button) {
+  if (button) button.disabled = true;
   try {
     const backup = await api("/api/backup");
     const file = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -752,7 +750,7 @@ async function downloadBackup() {
   } catch {
     notify("Yedek indirilemedi. Yeniden deneyin.");
   } finally {
-    button.disabled = !ready || !!loadFailure;
+    if (button) button.disabled = false;
   }
 }
 
@@ -839,8 +837,6 @@ $("#status-filter").addEventListener("change", () => {
 });
 $("#search").addEventListener("input", () => { pageLimit = 10; renderJobs(); });
 $("#more-jobs").addEventListener("click", () => { pageLimit += 10; renderJobs(); });
-$("#export").addEventListener("click", exportCsv);
-$("#backup").addEventListener("click", downloadBackup);
 $("#menu-toggle").addEventListener("click", () => setMenu($("#nav-overlay").hidden, true));
 $("#nav-overlay").addEventListener("click", () => setMenu(false, true));
 $("#sidebar").addEventListener("keydown", (event) => { if (event.key === "Escape") setMenu(false, true); });
