@@ -248,6 +248,42 @@ th { color: #6d63a6; }
 .board-card .board-date { color: var(--navy); }
 .badge.status-hazir, .badge.status-teslim { background: var(--bordo-soft); color: var(--bordo); }
 
+/* ---------- İş no, acil, yeniden yapım ---------- */
+.cell-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.board-open .cell-tags { margin: 0 0 4px; }
+.job-no { display: inline-block; padding: 1px 6px; border-radius: 5px; background: #eef0f8; color: var(--navy); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.tag-urgent { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 5px; background: var(--bordo); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.tag-remake { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 5px; background: var(--lila-soft); color: var(--teal-dark); border: 1px solid #ddd5f5; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.cell-tags .tag-urgent, .cell-tags .tag-remake { margin-left: 0; }
+.job-row.is-urgent td:first-child { box-shadow: inset 3px 0 0 var(--bordo); }
+.board-card.is-urgent { border-color: #e2b8c5; box-shadow: inset 3px 0 0 var(--bordo); }
+.jf-flags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.jf-flag { display: inline-flex !important; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: #fff; font-weight: 500 !important; cursor: pointer; }
+.jf-flag:has(input:checked) { border-color: var(--lila); background: var(--lila-soft); color: var(--navy); }
+.jf-flag-urgent:has(input:checked) { border-color: var(--bordo); background: var(--bordo-soft); color: var(--bordo); }
+.nj-due { align-items: end; }
+.urgent-line { min-height: 40px; display: flex !important; align-items: center; gap: 8px; color: var(--bordo); font-weight: 600 !important; }
+.remake-box summary { cursor: pointer; font-weight: 700; color: var(--bordo); }
+.remake-box[open] summary { margin-bottom: 8px; }
+.remake-box textarea { width: 100%; margin: 8px 0; }
+.bulk-deliver { margin-left: auto; font-size: 12px; color: var(--bordo) !important; }
+.board-col header { display: flex; align-items: center; gap: 8px; }
+.bulk-group { border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px 10px; margin: 0 0 12px; }
+.bulk-group legend { padding: 0 6px; font-weight: 700; color: var(--navy); }
+.bulk-item { display: flex !important; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); font-weight: 400 !important; cursor: pointer; }
+.bulk-group .bulk-item:first-of-type { border-top: 0; }
+.bulk-item input { margin-top: 3px; accent-color: var(--lila); }
+.bulk-item span { display: grid; gap: 2px; }
+.bulk-item small { color: var(--muted); }
+.bulk-print { border: 1px solid #ddd5f5; background: var(--lila-soft); border-radius: 10px; padding: 10px 12px; }
+input[type="checkbox"] { accent-color: var(--lila); }
+@media print {
+  .p-page { page-break-after: always; }
+  .p-page:last-child { page-break-after: auto; }
+  .p-list th { width: auto; }
+  .p-to { margin: 0 0 10px; font-size: 13px; }
+}
+
 /* ---------- Bordo vurgular ---------- */
 .date-late, .is-late .board-date { color: var(--bordo); }
 .tag-soft { background: var(--lila-soft); color: var(--teal-dark); }

@@ -177,7 +177,7 @@ const Platform = (() => {
   const createJobByLab = (labId, data) => call("createJobByLab", { data });
   const updateJobByLab = (labId, id, patch) => call("updateJobByLab", { id, patch });
   const deleteJobByLab = (labId, id, version) => call("deleteJobByLab", { id, version });
-  const clinicAction = (clinicOrgId, id, action, note) => call("clinicAction", { id, action, note });
+  const clinicAction = (clinicOrgId, id, action, note, _name, extra = {}) => call("clinicAction", { ...extra, id, action, note });
 
   /* --- Aşama ilerleme (sinter / kazıma geri sayımı) --- */
   function stageProgress(j, at = Date.now()) {

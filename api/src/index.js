@@ -17,6 +17,8 @@ const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
 const norm = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
 const lower = (s) => norm(s).toLocaleLowerCase("tr-TR");
+// E-posta: Türkçe büyük I/İ sorunu olmadan küçük harf (telefon klavyesi ilk harfi büyük yazabilir)
+const emailKey = (s) => norm(s).replace(/\s/g, "").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
 const text = (v, max) => { const t = typeof v === "string" ? v.trim() : v == null ? "" : String(v); return t.slice(0, max); };
 
 class ApiError extends Error {
@@ -52,7 +54,7 @@ class Store {
   async labOrg() { return parse(await this.db.prepare("SELECT id, data FROM orgs WHERE type = 'lab' LIMIT 1").first()); }
   async users() { return (await this.db.prepare("SELECT id, data FROM users").all()).results.map(parse); }
   async user(id) { return parse(await this.db.prepare("SELECT id, data FROM users WHERE id = ?").bind(id).first()); }
-  async userByEmail(email) { return parse(await this.db.prepare("SELECT id, data FROM users WHERE email = ?").bind(lower(email)).first()); }
+  async userByEmail(email) { return parse(await this.db.prepare("SELECT id, data FROM users WHERE replace(email, 'ı', 'i') = ?").bind(emailKey(email)).first()); }
   async job(id) {
     const row = await this.db.prepare("SELECT id, data FROM jobs WHERE id = ?").bind(Number(id)).first();
     return row ? { ...JSON.parse(row.data), id: row.id } : null;
@@ -71,7 +73,7 @@ class Store {
   putUser(u) {
     const { id, ...data } = u;
     this.pending.push(this.db.prepare("INSERT INTO users (id, email, orgId, data) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, orgId = excluded.orgId, data = excluded.data")
-      .bind(id, lower(u.email), u.orgId, JSON.stringify(data)));
+      .bind(id, emailKey(u.email), u.orgId, JSON.stringify(data)));
   }
   deleteUser(id) {
     this.pending.push(this.db.prepare("DELETE FROM users WHERE id = ?").bind(id));
@@ -131,7 +133,7 @@ function cleanDoctors(list) {
 }
 
 function stageMessage(j) {
-  const extra = j.status === "sinter" ? " (yaklaşık 13 saat)" : j.status === "hazir" ? ". Teslimat planlanıyor." : "";
+  const extra = j.status === "hazir" ? ". Teslimat planlanıyor." : "";
   return (j.patientCode || "İş") + " · " + (j.type || "") + ": " + (STAGE_LABELS[j.status] || j.status) + extra;
 }
 
@@ -223,7 +225,7 @@ const actions = {
   /* --- Hesaplar --- */
   async createAccount(store, me, a) {
     requireLab(me);
-    const email = lower(a.email);
+    const email = emailKey(a.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new ApiError("Geçerli bir e-posta girin.");
     if (await store.userByEmail(email)) throw new ApiError("Bu e-posta ile bir hesap zaten var.");
     if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
@@ -369,7 +371,8 @@ const actions = {
     const labId = (me.org.labIds || [])[0];
     if (!labId) throw new ApiError("Hesabınız bir laboratuvara bağlı değil.");
     const data = cleanJobInput(a.data);
-    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid;
+    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid; delete data.remake; delete data.remakeOf; delete data.remakeFree;
+    data.priority = data.priority === "acil" ? "acil" : "";
     const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
       received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
     await store.insertJob(j);
@@ -378,7 +381,7 @@ const actions = {
       const doctors = cleanDoctors([...(me.org.doctors || []), j.doctor]);
       if (doctors.length !== (me.org.doctors || []).length) store.putOrg({ ...me.org, doctors });
     }
-    store.notify(labId, j.id, me.org.name + (j.doctor ? " (" + j.doctor + ")" : "") + " yeni iş gönderdi: " + (j.patientCode || "") + " · " + (j.type || ""));
+    store.notify(labId, j.id, (j.priority === "acil" ? "ACİL · " : "") + me.org.name + (j.doctor ? " (" + j.doctor + ")" : "") + " yeni iş gönderdi: " + (j.patientCode || "") + " · " + (j.type || ""));
     await store.commit();
     return j;
   },
@@ -412,6 +415,18 @@ const actions = {
       if (!note) throw new ApiError("Not boş olamaz.");
       addNote(note);
       message = "not ekledi";
+    } else if (a.action === "remake") {
+      if (j.status !== "teslim") throw new ApiError("Yeniden yapım yalnızca teslim edilen işler için istenebilir.");
+      if (!note) throw new ApiError("Yeniden yapım nedenini yazın.");
+      const pick = ["doctor", "patientCode", "type", "shade", "units", "teeth", "impression", "temporary"];
+      const copy = Object.fromEntries(pick.filter((k) => j[k] != null).map((k) => [k, j[k]]));
+      const r = { ...copy, labId: j.labId, clinicOrgId: j.clinicOrgId, clinic: j.clinic, source: "clinic", status: "talep", remake: true, remakeFree: true, remakeOf: j.id,
+        remakeReason: note, priority: a.urgent ? "acil" : "", owner: "", assistant: "", notes: "", doctorNotes: "[" + stamp + " · " + (userName || "Klinik") + "] Yeniden yapım (#" + j.id + "): " + note,
+        received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: userName }], createdAt: now(), updatedAt: now(), version: 1 };
+      await store.insertJob(r);
+      store.notify(j.labId, r.id, (r.priority === "acil" ? "ACİL · " : "") + j.clinic + " yeniden yapım istedi (#" + j.id + "): " + (j.patientCode || "") + " · " + (j.type || "") + " — " + note);
+      await store.commit();
+      return r;
     } else if (a.action === "cancel") {
       if (j.status !== "talep") throw new ApiError("Laboratuvar kabul ettikten sonra iş iptal edilemez; laboratuvarı arayın.");
       store.deleteJob(j.id);
@@ -446,16 +461,8 @@ async function readBody(request) {
   try { const v = JSON.parse(raw); return v && typeof v === "object" ? v : {}; } catch { throw new ApiError("İstek okunamadı."); }
 }
 
-async function checkLock(env, email) {
-  const row = await env.DB.prepare("SELECT failures, lockedUntil FROM login_attempts WHERE email = ?").bind(email).first();
-  if (row?.lockedUntil && row.lockedUntil > now()) throw new ApiError("Çok fazla hatalı deneme. 15 dakika sonra yeniden deneyin.", 429);
-}
-async function recordFailure(env, email) {
-  await env.DB.prepare(
-    "INSERT INTO login_attempts (email, failures, lockedUntil) VALUES (?, 1, NULL) ON CONFLICT(email) DO UPDATE SET failures = CASE WHEN lockedUntil IS NOT NULL AND lockedUntil < ? THEN 1 ELSE failures + 1 END, " +
-    "lockedUntil = CASE WHEN failures + 1 >= 8 THEN ? ELSE NULL END"
-  ).bind(email, now(), new Date(Date.now() + 15 * 60e3).toISOString()).run();
-}
+// Hatalı girişte ceza/kilit yok; yalnızca kaba deneme saldırılarını yavaşlatan kısa bir bekleme var.
+const failDelay = () => new Promise((r) => setTimeout(r, 700));
 
 async function handle(request, env, path) {
   const store = new Store(env.DB);
@@ -468,7 +475,7 @@ async function handle(request, env, path) {
   if (path === "/api/setup" && method === "POST") {
     const a = await readBody(request);
     if (await store.labOrg()) throw new ApiError("Kurulum zaten yapılmış. Giriş yapın.", 409);
-    const email = lower(a.email);
+    const email = emailKey(a.email);
     if (!norm(a.orgName) || !norm(a.name)) throw new ApiError("Laboratuvar ve yetkili adını girin.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new ApiError("Geçerli bir e-posta girin.");
     if (String(a.password || "").length < 8) throw new ApiError("Yönetici şifresi en az 8 karakter olmalı.");
@@ -497,14 +504,14 @@ async function handle(request, env, path) {
 
   if (path === "/api/login" && method === "POST") {
     const a = await readBody(request);
-    const email = lower(a.email);
-    await checkLock(env, email);
+    const email = emailKey(a.email);
     const user = await store.userByEmail(email);
-    const computed = await hashPassword(String(a.password || ""), user ? user.salt : "orilab-yok");
-    const ok = user && safeEqual(user.passHash, computed);
-    if (!ok) { await recordFailure(env, email); throw new ApiError("E-posta veya şifre hatalı.", 401); }
+    const pass = String(a.password || "");
+    let ok = user && safeEqual(user.passHash, await hashPassword(pass, user.salt));
+    // Otomatik doldurma / kopyala-yapıştır baştaki-sondaki boşluğu eklediyse onu da dene
+    if (!ok && user && pass.trim() !== pass) ok = safeEqual(user.passHash, await hashPassword(pass.trim(), user.salt));
+    if (!ok) { if (!user) await hashPassword(pass, "orilab-yok"); await failDelay(); throw new ApiError("E-posta veya şifre hatalı.", 401); }
     if (user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 403);
-    await env.DB.prepare("DELETE FROM login_attempts WHERE email = ?").bind(email).run();
     const t = await openSession(env, user.id);
     const org = await store.org(user.orgId);
     return { token: t, state: await stateFor(store, { user, org, token: t }) };

@@ -195,6 +195,7 @@ function unitPrice(clinic, type) {
   return null;
 }
 function jobAmount(job) {
+  if (job.remake && job.remakeFree !== false) return 0; // ücretsiz yeniden yapım
   const override = S().jobPrices[job.id];
   if (override != null && override !== "") return Number(override);
   const unit = unitPrice(job.clinic, job.type);
@@ -334,7 +335,7 @@ function renderBoard() {
   const columns = boardColumns.map((column) => {
     const cards = active.filter((job) => column.match.includes(job.status)).sort(sortActive);
     return '<section class="board-col" data-column="' + column.key + '" aria-label="' + column.label + '"><header><span class="badge status-' + column.key + '">' +
-      column.label + '</span><b>' + cards.length + '</b></header><div class="board-cards">' +
+      column.label + '</span><b>' + cards.length + '</b>' + (column.key === "hazir" && cards.length ? '<button type="button" class="text-button bulk-deliver" data-bulk-deliver>Toplu teslim</button>' : "") + '</header><div class="board-cards">' +
       (cards.map(boardCard).join("") || '<p class="board-empty">İş yok</p>') + "</div></section>";
   }).join("");
   return '<section class="panel feature-card"><div class="panel-head"><div><h2>Üretim panosu</h2><p>Kartı sürükleyip başka sütuna bırakın veya ok düğmesiyle sonraki aşamaya geçirin.</p></div>' +
@@ -345,8 +346,8 @@ function boardCard(job) {
   const late = job.due && job.due < today;
   const next = boardNext(job.status, job);
   const amount = jobAmount(job);
-  return '<article class="board-card' + (late ? " is-late" : "") + '" draggable="true" data-card="' + job.id + '">' +
-    '<button type="button" class="board-open" data-job="' + job.id + '"><span class="cell-main case">' + escapeHtml(jobTitle(job)) + "</span>" +
+  return '<article class="board-card' + (late ? " is-late" : "") + (isUrgent(job) ? " is-urgent" : "") + '" draggable="true" data-card="' + job.id + '">' +
+    '<button type="button" class="board-open" data-job="' + job.id + '"><span class="cell-tags">' + jobTags(job) + '</span><span class="cell-main case">' + escapeHtml(jobTitle(job)) + "</span>" +
     '<span class="cell-sub">' + escapeHtml([job.type, job.units ? job.units + " üye" : "", job.shade].filter(Boolean).join(" · ")) + "</span>" +
     (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + "</span>" : "") +
     (job.source === "clinic" ? '<span class="src-tag">Klinikten geldi</span>' : "") + "</button>" +
@@ -665,8 +666,9 @@ function importLocal(file) {
 /* ---------- Genel amaçlı yan diyalog ---------- */
 let sideSubmit = null;
 let sideDelete = null;
-function openSideDialog(title, body, onSubmit, onDelete = null) {
+function openSideDialog(title, body, onSubmit, onDelete = null, submitLabel = "Kaydet") {
   const dlg = $("#side-dialog");
+  $('#side-form [type="submit"] span:last-child').textContent = submitLabel;
   if (dlg.open) dlg.close();
   if ($("#job-dialog").open) $("#job-dialog").close();
   $("#side-title").textContent = title;
@@ -787,12 +789,53 @@ function printJob(job) {
   const amount = jobAmount(job);
   const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
+    ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["Yeniden yapım", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);
   printHtml(printHeader("İş Emri No: " + job.id) + '<table class="p-table">' + rows.map(([k, v]) => "<tr><th>" + k + "</th><td>" + escapeHtml(v) + "</td></tr>").join("") + "</table>" +
     '<h3>Diş şeması</h3><div class="p-chart">' + chart + "</div>" +
     (job.doctorNotes ? "<h3>Hekim notları</h3><p class=\"p-notes\">" + escapeHtml(job.doctorNotes) + "</p>" : "") +
     (job.notes ? "<h3>Üretim notları</h3><p class=\"p-notes\">" + escapeHtml(job.notes) + "</p>" : "") +
     '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div>');
+}
+/* ---------- Toplu teslim ve teslim irsaliyesi ---------- */
+function openBulkDeliver() {
+  const ready = jobs.filter((job) => job.status === "hazir").sort((a, b) => (a.clinic || "").localeCompare(b.clinic || "", "tr") || a.id - b.id);
+  if (!ready.length) return notify("Teslime hazır iş yok.");
+  const groups = new Map();
+  for (const job of ready) { const k = job.clinic || "Klinik belirtilmemiş"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(job); }
+  const body = [...groups].map(([clinic, list]) => '<fieldset class="bulk-group"><legend>' + escapeHtml(clinic) + "</legend>" +
+    list.map((job) => '<label class="bulk-item"><input type="checkbox" name="job" value="' + job.id + '" checked><span><b>#' + job.id + " · " + escapeHtml(jobTitle(job)) + "</b><small>" +
+      escapeHtml([job.type, job.units ? job.units + " üye" : "", job.doctor].filter(Boolean).join(" · ")) + "</small></span></label>").join("") + "</fieldset>").join("") +
+    '<label class="bulk-item bulk-print"><input type="checkbox" name="print" checked><span><b>Teslim irsaliyesi yazdır</b><small>Her klinik için ayrı sayfa</small></span></label>';
+  openSideDialog("Toplu teslim", body, (f) => {
+    const ids = [...document.querySelectorAll('#side-body input[name="job"]:checked')].map((el) => Number(el.value));
+    if (!ids.length) return "En az bir iş seçin.";
+    const print = document.querySelector('#side-body input[name="print"]').checked;
+    (async () => {
+      const done = [];
+      for (const id of ids) { const job = jobs.find((j) => j.id === id); if (job) { const saved = await quickUpdateJob(job, { status: "teslim" }); if (saved) done.push(saved); } }
+      mutationPending = false;
+      $("#side-dialog").close();
+      notify(done.length + " iş teslim edildi.");
+      render();
+      if (print && done.length) printDelivery(done);
+    })();
+    return "pending";
+  }, null, "Teslim et");
+}
+function printDelivery(list) {
+  const groups = new Map();
+  for (const job of list) { const k = job.clinic || "Klinik belirtilmemiş"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(job); }
+  const pages = [...groups].map(([clinic, items]) => {
+    const total = items.reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
+    return '<section class="p-page">' + printHeader("Teslim İrsaliyesi") + '<p class="p-to"><b>Teslim edilen:</b> ' + escapeHtml(clinic) + "</p>" +
+      '<table class="p-table p-list"><thead><tr><th>İş no</th><th>Hasta / iş</th><th>Hekim</th><th>İş türü</th><th>Üye</th><th>Tutar</th></tr></thead><tbody>' +
+      items.map((job) => { const a = jobAmount(job); return "<tr><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.remake ? " (yeniden yapım)" : "") +
+        "</td><td>" + escapeHtml(job.units || "") + "</td><td>" + (a != null ? fmtMoney(a) : "") + "</td></tr>"; }).join("") +
+      '</tbody><tfoot><tr><th colspan="5">Toplam (' + items.length + " iş)</th><th>" + fmtMoney(total) + "</th></tr></tfoot></table>" +
+      '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div></section>';
+  }).join("");
+  printHtml(pages);
 }
 function printStatement(key) {
   const clinic = clinicList().find((entry) => entry.key === key);
@@ -860,9 +903,9 @@ function openAccountDialog(role) {
   openSideDialog(clinic ? "Klinik hesabı aç" : "Laboratuvar personeli ekle",
     '<div class="form-grid">' + (clinic ? '<label>Klinik adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği"></label>' : "") +
     '<label>' + (clinic ? "Yetkili kişi" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
-    '<label>E-posta (giriş adı)<input name="email" type="email" required maxlength="100" autocomplete="off"></label>' +
+    '<label>E-posta (giriş adı)<input name="email" type="email" autocapitalize="none" spellcheck="false" required maxlength="100" autocomplete="off"></label>' +
     '<label>Telefon<input name="phone" type="tel" maxlength="20"></label>' +
-    '<label>Şifre<input name="password" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
+    '<label>Şifre<input name="password" autocapitalize="none" spellcheck="false" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
     (clinic ? '<label class="notes">Klinikteki hekimler<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
     '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Hesap klinik adına açılır; klinikteki tüm hekimler bu hesabı kullanır. Klinik adı iş kayıtlarındaki Klinik alanıyla aynıysa o işler kliniğin ekranında görünür. " : "") +
     "Hesabı oluşturduktan sonra e-posta ve şifreyi kliniğe siz iletin.</p>",
@@ -967,6 +1010,7 @@ function initFeatures() {
     if (!el) return;
     if (el.matches("[data-close-link]")) $("#job-dialog").close();
     if (el.matches("[data-advance]")) { event.stopPropagation(); advanceJob(Number(el.dataset.advance)); }
+    if (el.matches("[data-bulk-deliver]")) openBulkDeliver();
     if (el.matches("[data-clinic]")) openClinicDialog(el.dataset.clinic);
     if (el.matches("[data-clinic-new]")) openClinicDialog(null);
     if (el.matches("[data-pay-for]")) openPaymentDialog(el.dataset.payFor);

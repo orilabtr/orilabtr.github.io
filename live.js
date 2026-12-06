@@ -35,19 +35,11 @@ const Live = (() => {
   /** Bir işin şu anki aşamasını animasyonlu kartla gösterir. */
   function widget(job, { compact = false } = {}) {
     const meta = Platform.STAGES[job.status] || { label: job.status, anim: "inbox" };
-    const p = Platform.stageProgress(job);
-    let detail = "";
-    let progress = "";
-    if (p) {
-      const pct = Math.round(p.ratio * 100);
-      detail = p.done ? "Süre tamamlandı · laboratuvar bir sonraki aşamaya alacak" : '<span data-remaining>Kalan ' + fmtDuration(p.remaining) + "</span>";
-      progress = '<div class="live-bar" role="progressbar" aria-label="' + esc(meta.short) + ' ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span data-bar style="width:' + pct + '%"></span></div>';
-    }
-    return '<div class="live-card anim-' + meta.anim + (compact ? " compact" : "") + (p && !p.done ? " is-running" : "") + '" data-live-job="' + job.id + '">' +
+    // Süre, dakika ve yüzde gösterilmez: her işin süresi farklıdır, yalnızca aşama ve animasyon görünür.
+    const running = ["kazima", "sinter"].includes(job.status);
+    return '<div class="live-card anim-' + meta.anim + (compact ? " compact" : "") + (running ? " is-running" : "") + '" data-live-job="' + job.id + '">' +
       (art[meta.anim] || art.inbox)() +
-      '<div class="live-copy"><span class="live-stage">' + esc(meta.label) + (p ? ' <b data-pct>%' + Math.round(p.ratio * 100) + "</b>" : "") + "</span>" +
-      (job.status === "sinter" && p && !p.done ? '<span class="live-temp">Fırın sıcaklığı <b data-temp-text>' + Platform.sinterTemp(p.ratio) + " °C</b></span>" : "") +
-      progress + (detail ? '<span class="live-detail">' + detail + "</span>" : "") + "</div></div>";
+      '<div class="live-copy"><span class="live-stage">' + esc(meta.label) + "</span></div></div>";
   }
 
   /** Aşama zaman çizelgesi: yalnızca laboratuvarın gerçekten geçtiği aşamalar,
@@ -81,17 +73,8 @@ const Live = (() => {
     for (const el of root.querySelectorAll("[data-live-job]")) {
       const job = Platform.job(el.dataset.liveJob);
       if (!job) continue;
-      const p = Platform.stageProgress(job);
-      if (!p) continue;
-      const pct = Math.round(p.ratio * 100);
-      const bar = el.querySelector("[data-bar]");
-      if (bar) { bar.style.width = (p.ratio * 100).toFixed(2) + "%"; bar.parentElement.setAttribute("aria-valuenow", String(pct)); }
-      const pctEl = el.querySelector("[data-pct]"); if (pctEl) pctEl.textContent = "%" + pct;
-      const rem = el.querySelector("[data-remaining]"); if (rem) rem.textContent = "Kalan " + fmtDuration(p.remaining);
-      const t = Platform.sinterTemp(p.ratio);
-      const temp = el.querySelector("[data-temp-text]"); if (temp) temp.textContent = t + " °C";
-      const disp = el.querySelector("[data-temp]"); if (disp) disp.textContent = t + "°";
-      const glow = el.querySelector(".f-glow"); if (glow) glow.style.opacity = String(0.45 + 0.55 * Math.min(1, t / 1530));
+      // Süre/sıcaklık yazısı yok; fırın yalnızca sinterdeyken parlar.
+      const glow = el.querySelector(".f-glow"); if (glow) glow.style.opacity = job.status === "sinter" ? "1" : "0.45";
     }
   }
   return { widget, timeline, tick, fmtDuration, dayClock };

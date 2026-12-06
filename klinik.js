@@ -53,6 +53,7 @@
   };
   const isProva = (j) => ["prova", "gecici_prova", "gecici_goruldu"].includes(j.status);
   const isActive = (j) => !["teslim", "red"].includes(j.status);
+  const tags = (j) => '<span class="job-no">#' + j.id + "</span>" + (j.priority === "acil" ? '<span class="tag-urgent">Acil</span>' : "") + (j.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "");
   const badge = (j) => '<span class="badge status-' + esc(j.status) + '">' + esc(stage(j).short) + "</span>";
 
   function toast(msg) {
@@ -113,7 +114,7 @@
       (prova.length ? '<section class="panel"><div class="panel-head"><div><h2>Prova sonucunuzu bekleyen işler</h2><p>Onaylayın veya düzeltme isteyin; laboratuvara anında iletilir.</p></div></div><div class="row-list">' +
         prova.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Şu an üretimde</h2><p>Laboratuvar aşamayı değiştirdikçe burası güncellenir</p></div></div><div class="live-list">' +
-      (live.length ? live.map((j) => '<button type="button" class="live-item" data-open="' + j.id + '"><span class="li-head"><span><b>' + esc(j.patientCode) + "</b><small>" + esc([j.type, j.doctor].filter(Boolean).join(" · ")) + "</small></span>" + badge(j) + "</span>" + Live.widget(j, { compact: true }) + "</button>").join("") :
+      (live.length ? live.map((j) => '<button type="button" class="live-item" data-open="' + j.id + '"><span class="li-head"><span><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.doctor].filter(Boolean).join(" · ")) + "</small></span>" + badge(j) + "</span>" + Live.widget(j, { compact: true }) + "</button>").join("") :
         '<p class="small-empty pad-x">Şu anda üretim aşamasında işiniz yok.</p>') + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Son bildirimler</h2><p>Aşama değişiklikleri</p></div><a class="text-button" href="#bildirimler">Tümü ' + ico("chevron") + "</a></div>" +
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section></div>";
@@ -122,7 +123,7 @@
     return '<div class="metric static"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></div>";
   }
   function rowButton(j) {
-    return '<button type="button" class="job-line" data-open="' + j.id + '"><span class="jl-main"><b>' + esc(j.patientCode) + "</b><small>" + esc([j.type, j.units ? j.units + " üye" : "", j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
+    return '<button type="button" class="job-line" data-open="' + j.id + '"><span class="jl-main"><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.units ? j.units + " üye" : "", j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
       '<span class="jl-date">' + (j.due ? "Teslim " + fmtDate(j.due) : "") + "</span>" + badge(j) + ico("chevron") + "</button>";
   }
   function noteItem(n) {
@@ -133,7 +134,7 @@
     const q = listQuery.toLocaleLowerCase("tr-TR");
     const filters = { aktif: isActive, talep: (j) => j.status === "talep", prova: isProva, teslim: (j) => j.status === "teslim", tum: () => true };
     const all = myJobs();
-    const list = all.filter(filters[listFilter]).filter((j) => !listDoctor || j.doctor === listDoctor).filter((j) => !q || [j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
+    const list = all.filter(filters[listFilter]).filter((j) => !listDoctor || j.doctor === listDoctor).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
     const chip = (k, t) => '<button type="button" class="chip" data-filter="' + k + '" aria-pressed="' + (listFilter === k) + '">' + t + " <b>" + all.filter(filters[k]).length + "</b></button>";
     return hero("İşler", "Kliniğinizin gönderdiği ve laboratuvarın kliniğiniz adına kaydettiği tüm işler.") +
       '<section class="panel"><div class="filters wrap-filters"><div class="chips">' + chip("aktif", "Aktif") + chip("talep", "Onay bekleyen") + chip("prova", "Provada") + chip("teslim", "Teslim edilen") + chip("tum", "Tümü") + "</div>" +
@@ -195,7 +196,7 @@
       '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
-      '<label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label>' +
+      '<div class="nj-row nj-due"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label class="check-line urgent-line"><input type="checkbox" name="urgent">Acil iş</label></div>' +
       '<details class="nj-more"><summary>Ek ayrıntılar</summary>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü</label></fieldset>' +
       '<label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label>' +
@@ -213,16 +214,20 @@
     if (!j || j.clinicOrgId !== orgId) { if (dlg.open) dlg.close(); openId = null; return; }
     const active = document.activeElement;
     if (dlg.contains(active) && active.matches("textarea, input")) { Live.tick(dlg); return; }
-    $("#detail-title").textContent = j.patientCode + " · " + j.type;
+    $("#detail-title").textContent = "#" + j.id + " · " + j.patientCode + " · " + j.type;
     const notes = String(j.doctorNotes || "").split("\n").filter(Boolean);
     const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
-      ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)]].filter(([, v]) => v !== "" && v != null && v !== "—");
+      ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)], ["Öncelik", j.priority === "acil" ? "Acil" : ""],
+      ["Yeniden yapım", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
     let actions = "";
     if (isProva(j)) actions = '<div class="action-box"><h3>Prova sonucunu bildirin</h3><textarea id="act-note" rows="2" maxlength="500" placeholder="Not (düzeltme istiyorsanız ne değişmeli?)"></textarea><div class="side-actions">' +
       '<button type="button" class="primary" data-act="approve">' + ico("check") + 'Provayı onayla</button><button type="button" class="secondary warn" data-act="revise">Düzeltme iste</button></div></div>';
     else if (j.status === "talep") actions = '<div class="action-box"><h3>Laboratuvar onayı bekleniyor</h3><p>Laboratuvar işi kabul edene kadar talebi geri çekebilirsiniz.</p><div class="side-actions"><button type="button" class="secondary warn" data-act="cancel">Talebi geri çek</button></div></div>';
     else if (["hazir", "teslim"].includes(j.status) && !j.clinicReceivedAt) actions = '<div class="action-box"><h3>İşi teslim aldınız mı?</h3><p>Onayınız laboratuvara iletilir.</p><div class="side-actions"><button type="button" class="primary" data-act="received">' + ico("check") + "Teslim aldım</button></div></div>";
     else if (j.clinicReceivedAt) actions = '<p class="ok-line">' + ico("check") + " Teslim alındı · " + Live.dayClock(j.clinicReceivedAt) + "</p>";
+    if (j.status === "teslim") actions += '<details class="action-box remake-box"><summary>Yeniden yapım iste</summary><p>Uymayan veya sorunlu iş için laboratuvara yeni bir iş olarak iletilir.</p>' +
+      '<textarea id="remake-note" rows="2" maxlength="500" placeholder="Neden? Örn. Kontakt açık, renk uymadı"></textarea><label class="check-line"><input type="checkbox" id="remake-urgent">Acil</label>' +
+      '<div class="side-actions"><button type="button" class="secondary warn" data-act="remake">Yeniden yapım iste</button></div></details>';
     $("#detail-body").innerHTML = Live.widget(j) + Live.timeline(j) + actions +
       '<dl class="kv detail-kv">' + info.map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
       '<h3 class="sub-title">Notlar</h3><ul class="thread">' + (notes.map((n) => "<li>" + esc(n) + "</li>").join("") || '<li class="muted">Henüz not yok.</li>') + "</ul>" +
@@ -292,12 +297,14 @@
     }
     if (el.dataset.act) {
       const action = el.dataset.act;
-      const note = $("#act-note")?.value.trim() || "";
+      const note = (action === "remake" ? $("#remake-note")?.value : $("#act-note")?.value)?.trim() || "";
+      if (action === "remake" && !note) { $("#remake-note").focus(); toast("Lütfen yeniden yapım nedenini yazın."); return; }
       if (action === "revise" && !note) { $("#act-note").focus(); toast("Lütfen neyin düzeltilmesini istediğinizi yazın."); return; }
       if (action === "cancel" && !confirm("Talep geri çekilsin mi?")) return;
       el.disabled = true;
       try {
-        const res = await Platform.clinicAction(orgId, openId, action, note, S.user.name);
+        const res = await Platform.clinicAction(orgId, openId, action, note, S.user.name, action === "remake" ? { urgent: !!$("#remake-urgent")?.checked } : {});
+        if (action === "remake") { toast("Yeniden yapım talebi laboratuvara iletildi."); if (res) setTimeout(() => openDetail(res.id), 50); return; }
         toast({ approve: "Prova onayı laboratuvara iletildi.", revise: "Düzeltme talebi laboratuvara iletildi.", cancel: "Talep geri çekildi.", received: "Teslim onayınız iletildi." }[action]);
         if (!res) $("#detail").close();
       } catch (err) { toast(err.message); } finally { el.disabled = false; }
@@ -345,7 +352,7 @@
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
           doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || 1,
-          impression: f.impression.value, due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
+          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
       draftTeeth.clear();

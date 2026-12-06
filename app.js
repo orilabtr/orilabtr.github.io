@@ -128,7 +128,10 @@ let dialogSource;
 const form = $("#job-form");
 const dialog = $("#job-dialog");
 const controls = form.elements;
-const sortActive = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || b.id - a.id;
+const isUrgent = (job) => job.priority === "acil";
+const sortActive = (a, b) => (isUrgent(b) - isUrgent(a)) || (a.due || "9999").localeCompare(b.due || "9999") || b.id - a.id;
+/** İş no ve acil / yeniden yapım etiketleri (liste, pano, klinik ortak) */
+const jobTags = (job) => '<span class="job-no">#' + job.id + "</span>" + (isUrgent(job) ? '<span class="tag-urgent">Acil</span>' : "") + (job.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "");
 const sortTemporary = (a, b) => (a.trial || "9999").localeCompare(b.trial || "9999") || sortActive(a, b);
 
 async function api(path, options = {}) {
@@ -218,7 +221,8 @@ function filteredJobs() {
   if (stage === "temporary") list = list.filter(hasTemporary);
   else if (stage) list = list.filter((job) => job.status === stage);
   if (query) {
-    list = list.filter((job) => [jobDescription(job), job.clinic, job.doctor, job.type, job.owner, job.assistant].some(
+    const noQuery = query.replace(/^#/, "");
+    list = list.filter((job) => String(job.id) === noQuery || [jobDescription(job), job.clinic, job.doctor, job.type, job.owner, job.assistant].some(
       (value) => (value || "").toLocaleLowerCase("tr-TR").includes(query)
     ));
   }
@@ -240,8 +244,8 @@ function renderJobs() {
     if (!temporaryView && openStatus(job) && hasTemporary(job) && job.trial) {
       otherDate = "Geçici prova · " + displayDate(job.trial);
     }
-    return '<tr class="job-row"><td><span class="cell-main case">' + escapeHtml(jobTitle(job)) +
-      '</span></td><td><span class="cell-main">' + escapeHtml(typeName(job)) + '</span>' +
+    return '<tr class="job-row' + (isUrgent(job) && openStatus(job) ? " is-urgent" : "") + '"><td><span class="cell-main case">' + escapeHtml(jobTitle(job)) +
+      '</span><span class="cell-tags">' + jobTags(job) + '</span></td><td><span class="cell-main">' + escapeHtml(typeName(job)) + '</span>' +
       (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + '</span>' : '') +
       (job.owner ? '<span class="cell-sub">Teknisyen · ' + escapeHtml(job.owner) + '</span>' : '') +
       (job.assistant ? '<span class="cell-sub">Asistan · ' + escapeHtml(job.assistant) + '</span>' : '') +
@@ -555,12 +559,16 @@ async function openJob(id, source) {
     }
     controls.patientCode.value = jobDescription(job);
     controls.temporary.checked = job.temporary;
+    controls.urgent.checked = isUrgent(job);
+    controls.remake.checked = !!job.remake;
     const custom = job.type && !types.includes(job.type);
     controls.type.value = custom ? "__custom" : job.type;
     controls.customType.value = custom ? job.type : "";
   } else {
     controls.received.value = today;
     controls.status.value = "kabul";
+    controls.urgent.checked = false;
+    controls.remake.checked = false;
   }
   setCustomType();
   renderTemporaryWorkflow();
@@ -604,6 +612,10 @@ async function saveJob(event) {
     data.patientCode = existing.patientCode;
   }
   data.temporary = hasTemporary({ temporary: controls.temporary.checked, status: data.status, type: data.type });
+  data.priority = controls.urgent.checked ? "acil" : "";
+  data.remake = controls.remake.checked;
+  data.remakeFree = controls.remake.checked;
+  delete data.urgent;
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;
   if (editId === null) data.submissionKey = submissionKey;

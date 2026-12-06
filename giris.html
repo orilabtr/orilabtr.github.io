@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1e2550">
   <meta name="description" content="Orilab laboratuvar ve klinik girişi.">
   <title>Orilab Giriş</title>
-  <link rel="icon" href="./icon.svg?v=orilab-49" type="image/svg+xml">
+  <link rel="icon" href="./icon.svg?v=orilab-50" type="image/svg+xml">
   <style>
     :root { --ink:#192b3a; --muted:#526875; --border:#dbe5ec; --paper:#fff; --canvas:#f4f7fa; --teal:#1c2454; --teal-dark:#161b40; --mint:#a593d8; --navy:#122532; --err:#a1322b;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
@@ -99,7 +99,7 @@
 <body>
   <div class="wrap">
     <aside class="side">
-      <a class="brand" href="./tanitim.html"><img src="./icon.svg?v=orilab-49" alt="">Orilab</a>
+      <a class="brand" href="./tanitim.html"><img src="./icon.svg?v=orilab-50" alt="">Orilab</a>
       <div>
         <h1>Laboratuvar ve klinik <em>aynı ekranda.</em></h1>
         <p>Klinikler iş gönderir, laboratuvar kabul eder. Her aşama değişikliği kliniğe anında bildirim olarak düşer.</p>
@@ -117,8 +117,8 @@
           <h2>Giriş yap</h2>
           <p class="lead">Laboratuvarın size verdiği e-posta ve şifreyle giriş yapın.</p>
           <form id="login-form" novalidate>
-            <label>E-posta<input name="email" type="email" autocomplete="username" required inputmode="email" placeholder="ornek@klinik.com"></label>
-            <label class="pw">Şifre<input name="password" type="password" autocomplete="current-password" required><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button></label>
+            <label>E-posta<input name="email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required inputmode="email" placeholder="ornek@klinik.com"></label>
+            <label class="pw">Şifre<input name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" required><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button></label>
             <div class="between"><label class="check"><input type="checkbox" name="remember" checked>Beni hatırla</label><a href="#" id="forgot">Şifremi unuttum</a></div>
             <p class="error" id="login-error" role="alert" hidden></p>
             <p class="ok" id="login-ok" role="status" hidden></p>
@@ -133,10 +133,10 @@
             <label>Laboratuvar adı<input name="orgName" required maxlength="100" autocomplete="organization" placeholder="Örn. Orilab Diş Laboratuvarı"></label>
             <label>Ad soyad<input name="name" required maxlength="80" autocomplete="name"></label>
             <div class="row">
-              <label>E-posta<input name="email" type="email" required autocomplete="username" inputmode="email"></label>
+              <label>E-posta<input name="email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" required autocomplete="username" inputmode="email"></label>
               <label>Telefon<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="16"></label>
             </div>
-            <label class="pw">Şifre<input name="password" type="password" required minlength="8" autocomplete="new-password"><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button><span class="hint" style="display:block">En az 8 karakter; harf ve rakam içersin.</span></label>
+            <label class="pw">Şifre<input name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="8" autocomplete="new-password"><button type="button" data-toggle-pw aria-label="Şifreyi göster">Göster</button><span class="hint" style="display:block">En az 8 karakter; harf ve rakam içersin.</span></label>
             <label>Şifre tekrar<input name="password2" type="password" required minlength="8" autocomplete="new-password"></label>
             <p class="error" id="setup-error" role="alert" hidden></p>
             <button class="btn btn-primary" type="submit">Laboratuvarı oluştur</button>
@@ -145,7 +145,7 @@
       </div>
     </main>
   </div>
-  <script src="./platform.js?v=orilab-49"></script>
+  <script src="./platform.js?v=orilab-50"></script>
   <script>
   "use strict";
   (async () => {
