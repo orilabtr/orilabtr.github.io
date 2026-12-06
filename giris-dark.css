@@ -3,23 +3,44 @@ html[data-theme="dark"] { color-scheme: dark; --ink:#e7e8f1; --muted:#a5abc1; --
 html[data-theme="dark"] input { background-color:#242a3d; color:var(--ink); border-color:#424a66; }
 html[data-theme="dark"] a { color:#b3a6f6; }
 /* giris.html */
+html[data-theme="dark"] { color: var(--ink); background: var(--canvas); }
+html[data-theme="dark"] body { background: var(--canvas); }
 html[data-theme="dark"] a { color: #b3a6f6; }
-html[data-theme="dark"] .tabs { background: #314856; }
-html[data-theme="dark"] .tabs button[aria-selected="true"] { background: #2a3045; }
-html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]), html[data-theme="dark"] select { border: 1px solid #416276; background: #293a4c; }
-html[data-theme="dark"] input:focus, html[data-theme="dark"] select:focus { outline: 3px solid #4f4178; }
+html[data-theme="dark"] :focus-visible { outline: 3px solid #4c358b; }
+html[data-theme="dark"] .perks i { background: #ffffff12; color: var(--mint); }
+html[data-theme="dark"] .perks b { color: #fff; }
+html[data-theme="dark"] .perks span { color: #a9bec9; }
+html[data-theme="dark"] .card { border: 1px solid var(--border); background: var(--paper); }
+html[data-theme="dark"] .tabs { background: #313656; }
+html[data-theme="dark"] .tabs button { border: 0; background: transparent; color: var(--muted); }
+html[data-theme="dark"] .tabs button[aria-selected="true"] { background: #2a3045; color: var(--ink); }
+html[data-theme="dark"] .lead { color: var(--muted); }
+html[data-theme="dark"] label .opt { color: var(--muted); }
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]), html[data-theme="dark"] select { border: 1px solid #414876; background: #292d4c; color: var(--ink); }
+html[data-theme="dark"] input:focus, html[data-theme="dark"] select:focus { border-color: #69569f; outline: 3px solid #4f4178; }
+html[data-theme="dark"] input[aria-invalid="true"] { border-color: var(--err); }
+html[data-theme="dark"] .roles { border: 0; }
+html[data-theme="dark"] .role { border: 1.5px solid var(--border); }
 html[data-theme="dark"] .role:has(input:checked) { border-color: #8a7be0; background: #372c54; }
+html[data-theme="dark"] .role:has(input:focus-visible) { outline: 3px solid #4c358b; }
 html[data-theme="dark"] .role i { background: #41375c; color: #b3a6f6; }
-html[data-theme="dark"] .pw button { background: #314856; }
-html[data-theme="dark"] .meter { background: #364b5a; }
+html[data-theme="dark"] .role span { color: var(--muted); }
+html[data-theme="dark"] .pw button { border: 0; background: #313656; color: var(--muted); }
+html[data-theme="dark"] .meter { background: #363b5a; }
+html[data-theme="dark"] .hint { color: var(--muted); }
 html[data-theme="dark"] .check input { accent-color: #b3a6f6; }
-html[data-theme="dark"] .btn-primary { background: #6c5ad0; }
+html[data-theme="dark"] .btn { border: 1px solid transparent; }
+html[data-theme="dark"] .btn-primary { background: #6c5ad0; color: #fff; }
 html[data-theme="dark"] .btn-primary:hover { background: #7b6ad9; }
-html[data-theme="dark"] .btn-ghost { background: #2a3045; }
+html[data-theme="dark"] .btn-ghost { background: #2a3045; border-color: var(--border); color: var(--ink); }
 html[data-theme="dark"] .btn-ghost:hover { background: #373152; border-color: #52437d; }
-html[data-theme="dark"] .error { background: #53322b; }
+html[data-theme="dark"] .error { background: #53322b; color: var(--err); }
 html[data-theme="dark"] .ok { background: #3d305a; color: #babfe2; }
-html[data-theme="dark"] .demo button { border: 1px dashed #564681; background: #39314a; }
+html[data-theme="dark"] .divider { color: #b3bfc6; }
+html[data-theme="dark"] .divider::before, html[data-theme="dark"] .divider::after { background: var(--border); }
+html[data-theme="dark"] .demo button { border: 1px dashed #564681; background: #39314a; color: var(--ink); }
 html[data-theme="dark"] .demo button:hover { background: #3b3358; }
-html[data-theme="dark"] .steps span { background: #394e5e; }
+html[data-theme="dark"] .demo span { color: var(--muted); }
+html[data-theme="dark"] .note { color: var(--muted); }
+html[data-theme="dark"] .steps span { background: #393e5e; }
 html[data-theme="dark"] .steps span.on { background: #6c5ad0; }
