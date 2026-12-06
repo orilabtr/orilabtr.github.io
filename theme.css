@@ -352,11 +352,14 @@ input[type="checkbox"] { accent-color: var(--lila); }
   .q-table th, .q-table td { padding: 8px 10px; }
 }
 .rpt-line { color: var(--bordo); font-weight: 750; letter-spacing: .05em; }
-/* İmplant satırı */
-.implant-box { margin: 12px 0 2px; padding: 12px 14px 14px; border: 1px solid #ddd5f5; border-radius: 12px; background: var(--lila-soft); }
-.implant-box legend { padding: 0 6px; font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--teal-dark); }
-.implant-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
-.implant-grid label { display: grid; gap: 5px; font-size: 12.5px; font-weight: 600; color: #4a4870; }
-.implant-grid label[hidden] { display: none; }
-.implant-grid select, .implant-grid input { width: 100%; min-height: 38px; border: 1px solid #d9d4ee; border-radius: 9px; background: #fff; padding: 0 10px; font: inherit; font-weight: 500; color: var(--navy); }
-@media (max-width: 640px) { .implant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Hekim notu ipucu: yanıp sönen bordo soru işareti */
+.note-label { position: relative; }
+.note-title { display: inline-flex; align-items: center; gap: 8px; }
+.note-hint { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bordo); color: #fff; font-size: 12.5px; font-weight: 800; line-height: 1; cursor: pointer; animation: hint-blink 1.4s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(138,28,60,.45); }
+.note-hint[hidden] { display: none; }
+.note-hint:focus-visible { outline: 2px solid var(--bordo); outline-offset: 2px; }
+.note-hint[aria-expanded="true"] { animation: none; }
+@keyframes hint-blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(138,28,60,.45); } 50% { opacity: .55; box-shadow: 0 0 0 6px rgba(138,28,60,0); } }
+.note-hint-pop { position: absolute; z-index: 30; top: 26px; left: 0; right: 0; max-width: 420px; padding: 11px 13px; border-radius: 10px; background: #fff; border: 1px solid #f0cdd8; border-left: 4px solid var(--bordo); box-shadow: 0 10px 28px rgba(30,37,80,.16); color: var(--navy); font-size: 13px; font-weight: 500; line-height: 1.5; white-space: normal; text-transform: none; letter-spacing: 0; }
+.note-hint-pop[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .note-hint { animation: none; } }

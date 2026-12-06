@@ -199,14 +199,13 @@
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
       '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
-      '<div id="nj-implant-wrap" hidden>' + Platform.implantFields("nj-implant") + "</div>" +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<div class="nj-row"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label></div>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü</label></fieldset>' +
       '<div class="nj-flags"><label class="check-line urgent-line"><input type="checkbox" name="urgent">Acil iş</label><label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label><label class="check-line rpt-line" title="Yeniden yapım"><input type="checkbox" name="remake">RPT</label></div></div>' +
       '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
       '<label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 14-16 veya üst çene"></label>' +
-      '<label>Hekim notu<textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label>' +
+      '<label class="note-label"><span class="note-title">Hekim notu' + Platform.noteHint("nj-hint") + '</span><textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label>' +
       '<div class="nj-files"><span class="nj-files-label">Tarama / fotoğraf</span>' + Files.picker('name="newFiles" id="nj-files"') + '<small id="nj-files-info">STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB</small></div></div></div>' +
       '<p class="form-error" id="nj-error" role="alert" hidden></p><div class="dialog-footer"><a class="secondary" href="#ozet">Vazgeç</a><button class="primary" type="submit">' + ico("send") + "İşi laboratuvara gönder</button></div></form>";
   }
@@ -353,7 +352,7 @@
     if (e.target.id === "nj-type") {
       const other = e.target.value === "__other";
       $("#nj-other").hidden = !other;
-      $("#nj-implant-wrap").hidden = !Platform.isImplantType(e.target.value);
+      Platform.showNoteHint("nj-hint", Platform.isImplantType(e.target.value));
       if (other) $("#nj-other input").focus();
     }
   });
@@ -381,7 +380,7 @@
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
           doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || null,
-          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, implant: Platform.isImplantType(type) ? Platform.readImplant($("#nj-implant")) : null, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
+          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
       draftTeeth.clear();
