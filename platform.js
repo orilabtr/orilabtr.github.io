@@ -257,6 +257,11 @@ const Platform = (() => {
   const fileUsage = () => call("fileUsage", {});
   /* --- Sunucu yedekleri (her gece otomatik) --- */
   const backups = () => call("backups", {});
+  /* --- Açık oturumlar (yalnızca yönetici) --- */
+  const sessions = () => call("sessions", {});
+  const endSession = (id) => call("endSession", { id });
+  const endUserSessions = (userId) => call("endUserSessions", { userId });
+  const RPT_CAUSES = ["Renk", "Uyum / oturma", "Kırık / çatlak", "Ölçü hatası", "Diğer"];
   const backupNow = () => call("backupNow", {});
   async function downloadBackup(day) {
     const t = getToken();
@@ -469,7 +474,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, sessions, endSession, endUserSessions, RPT_CAUSES, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

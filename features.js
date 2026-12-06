@@ -21,6 +21,9 @@ const fxIcons = {
   printer: '<path d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
   truck: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   message: '<path d="M4 20l1.4-4A8 8 0 1 1 8 18.6L4 20Z"/><path d="M9 10h6m-6 3h4"/>',
+  mobile: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8M12 16v4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16m0 4v-4h-4"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
   trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
@@ -267,6 +270,8 @@ function unitPrice(clinic, type) {
 }
 /* RPT (yeniden yapım) işlerinin ücreti normal iş ücretinden ayrı tutulur ve ayrı gösterilir. */
 const isRpt = (job) => !!job.remake;
+/** Ayarlar'daki günlük teslim kapasitesi (0 = kapalı) */
+const labCapacity = () => { const n = Number(S()?.settings?.dailyCapacity); return Number.isInteger(n) && n > 0 ? n : 0; };
 const normalAmount = (job) => isRpt(job) ? 0 : (jobAmount(job) || 0);
 const rptAmount = (job) => isRpt(job) ? (jobAmount(job) || 0) : 0;
 const isRptPayment = (p) => p.kind === "rpt";
@@ -717,6 +722,30 @@ function workloadPanel() {
         '<td class="num">' + r.month + " iş · " + r.monthUnits + " üye</td></tr>").join("") + "</tbody></table></div>"
       : '<p class="small-empty pad">Henüz iş yok.</p>') + "</section>";
 }
+/** RPT analizi: neden, klinik ve iş türüne göre yeniden yapımlar */
+function rptAnalysis(received, label) {
+  const rpts = received.filter((job) => job.remake);
+  const rateRows = (keyFn) => {
+    const map = new Map();
+    for (const job of received) {
+      const k = keyFn(job) || "Belirtilmedi";
+      if (!map.has(k)) map.set(k, { label: k, total: 0, count: 0 });
+      const r = map.get(k); r.total++; if (job.remake) r.count++;
+    }
+    return [...map.values()].filter((r) => r.count).sort((a, b) => b.count - a.count || b.total - a.total).slice(0, 8);
+  };
+  const causes = Platform.RPT_CAUSES.concat(["Neden seçilmedi"]).map((c) => ({ label: c, count: rpts.filter((job) => (job.remakeCause || "Neden seçilmedi") === c).length })).filter((r) => r.count);
+  const fmtRate = (r) => r.count + " RPT · %" + pct(r.count, r.total) + " (" + r.total + " işte)";
+  const block = (title, body) => '<div class="rpt-block"><h3 class="sub-title">' + title + "</h3>" + body + "</div>";
+  return '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>RPT analizi</h2><p>' + label + " · " + rpts.length + " yeniden yapım / " + received.length + " gelen iş" +
+    (rpts.length ? " · oran %" + pct(rpts.length, received.length) : "") + "</p></div></div>" +
+    (rpts.length ? '<div class="pad rpt-grid">' +
+      block("Nedene göre", bars(causes, "count", (r) => r.count + " RPT · %" + pct(r.count, rpts.length))) +
+      block("Kliniğe göre", bars(rateRows((job) => job.clinic), "count", fmtRate)) +
+      block("İş türüne göre", bars(rateRows((job) => job.type), "count", fmtRate)) + "</div>" +
+      (causes.some((c) => c.label === "Neden seçilmedi") ? '<p class="field-hint pad-x">Nedeni seçilmemiş RPT işlerini açıp “RPT nedeni” alanını doldurursanız analiz netleşir.</p>' : "")
+      : '<p class="small-empty pad">Bu dönemde RPT yok.</p>') + "</section>";
+}
 function renderReports() {
   const [from, to, label] = periodRange(reportPeriod);
   const inRange = (date) => date && date >= from && date <= to;
@@ -756,6 +785,7 @@ function renderReports() {
     '<div class="report-grid">' +
     qualityTable("Teslim ve kalite · kliniğe göre", label + " · zamanında teslim, üretim süresi, RPT", qualityRows(delivered, received, (job) => job.clinic, (job) => job.clinic)) +
     qualityTable("Teslim ve kalite · teknisyene göre", label + " · RPT önceki işin teknisyenine yazılır", qualityRows(delivered, received, (job) => job.owner, remakeOwner)) +
+    rptAnalysis(received, label) +
     workloadPanel() +
     '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount) + (r.rpt ? " · RPT " + fmtMoney(r.rpt) : "")) + "</div></section>" +
@@ -796,6 +826,8 @@ function renderSettings() {
     '<label>Telefon<input name="labPhone" maxlength="30" value="' + escapeHtml(s.labPhone) + '"></label></div>' +
     '<label>Adres<textarea name="labAddress" rows="2" maxlength="300">' + escapeHtml(s.labAddress) + "</textarea></label>" +
     '<label>Vergi dairesi / No<input name="labTax" maxlength="80" value="' + escapeHtml(s.labTax) + '"></label>' +
+    '<label>Günlük teslim kapasitesi<input name="dailyCapacity" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="Örn. 8" value="' + escapeHtml(s.dailyCapacity || "") + '">' +
+    '<small class="field-hint">Bir güne bu sayıda veya daha fazla teslim planlanınca takvimde ve iş kaydında uyarı çıkar. Boş bırakırsanız uyarı kapalı.</small></label>' +
     '<div class="logo-field"><span class="logo-label">Logo <small>(iş emri, irsaliye ve ekstrede görünür)</small></span><div class="logo-row"><div class="logo-preview">' + (s.logo ? '<img src="' + escapeHtml(s.logo) + '" alt="Laboratuvar logosu">' : "<span>Logo yok</span>") + "</div>" +
     '<label class="secondary file-button">' + fxSvg("upload") + (s.logo ? "Logoyu değiştir" : "Logo yükle") + '<input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>' +
     (s.logo ? '<button type="button" class="text-button danger" id="logo-remove">Kaldır</button>' : "") + "</div></div>" +
@@ -1058,7 +1090,7 @@ function printJob(job) {
   const amount = jobAmount(job);
   const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade], ["İmplant", Platform.implantSummary(job.implant)],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
-    ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["RPT", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
+    ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["RPT", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeCause ? " · " + job.remakeCause : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);
   printHtml(printHeader("İş Emri No: " + job.id) + '<table class="p-table">' + rows.map(([k, v]) => "<tr><th>" + k + "</th><td>" + escapeHtml(v) + "</td></tr>").join("") + "</table>" +
     '<h3>Diş şeması</h3><div class="p-chart">' + chart + "</div>" +
@@ -1272,7 +1304,43 @@ function renderAccounts() {
     '<div class="panel-actions"><button class="secondary" type="button" data-acc-new="lab">' + svg("plus") + 'Laboratuvar personeli</button><button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik hesabı aç</button></div></div>" +
     '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hesap</th><th>E-posta</th><th>Tür</th><th class="num hide-sm">Aktif iş</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
     users.map(row).join("") + "</tbody></table></div>" +
-    '<div class="table-footer"><span>' + users.filter((u) => u.role === "clinic").length + " klinik · " + users.filter((u) => u.role === "lab").length + " laboratuvar hesabı</span></div></section>";
+    '<div class="table-footer"><span>' + users.filter((u) => u.role === "clinic").length + " klinik · " + users.filter((u) => u.role === "lab").length + " laboratuvar hesabı</span></div></section>" +
+    sessionsSection();
+}
+/* ---------- Açık oturumlar (yalnızca yönetici) ---------- */
+function sessionsSection() {
+  setTimeout(loadSessions, 0);
+  return '<section class="panel feature-card sessions-panel"><div class="panel-head"><div><h2>Açık oturumlar</h2><p>Hangi hesabın hangi cihazda açık olduğunu görün. Kaybolan veya başkasına geçen bir cihazdaki oturumu buradan kapatın; o cihaz yeniden şifre ister ve bildirim almaz.</p></div>' +
+    '<div class="panel-actions"><button type="button" class="secondary" id="sessions-refresh">' + fxSvg("refresh") + "Yenile</button></div></div>" +
+    '<div id="session-list" class="session-list"><p class="small-empty pad">Yükleniyor…</p></div></section>';
+}
+const ago = (iso) => {
+  if (!iso) return "bilinmiyor";
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 10) return "şu an aktif";
+  if (m < 60) return m + " dk önce";
+  if (m < 1440) return Math.round(m / 60) + " sa önce";
+  const d = Math.round(m / 1440);
+  return d < 30 ? d + " gün önce" : displayDate(iso.slice(0, 10));
+};
+async function loadSessions() {
+  const box = $("#session-list");
+  if (!box || !isAdmin()) return;
+  let list;
+  try { list = await Platform.sessions(); } catch (error) { if ($("#session-list")) $("#session-list").innerHTML = '<p class="small-empty pad">' + escapeHtml(error.message) + "</p>"; return; }
+  if (!$("#session-list")) return;
+  const byUser = new Map();
+  for (const s of list) { if (!byUser.has(s.userId)) byUser.set(s.userId, []); byUser.get(s.userId).push(s); }
+  $("#session-list").innerHTML = list.length ? [...byUser.values()].map((items) => {
+    const u = items[0];
+    const who = u.role === "clinic" ? u.orgName || u.name : u.name || u.email;
+    const others = items.filter((s) => !s.current).length;
+    return '<div class="sess-user"><div class="sess-head"><span><b>' + escapeHtml(who) + '</b><small>' + escapeHtml(u.email) + " · " + (u.role === "clinic" ? "Klinik" : u.admin ? "Yönetici" : "Laboratuvar") + " · " + items.length + " cihaz</small></span>" +
+      (others > 1 || (others && items.length > 1) ? '<button type="button" class="secondary small-btn" data-sess-user="' + u.userId + '">' + (items.some((s) => s.current) ? "Diğer cihazları kapat" : "Hepsini kapat") + "</button>" : "") + "</div>" +
+      '<ul class="sess-rows">' + items.map((s) => '<li class="sess-row' + (s.current ? " is-current" : "") + '"><span class="sess-dev">' + fxSvg(/iPhone|Android telefon/.test(s.device) ? "mobile" : "monitor") +
+        "<span><b>" + escapeHtml(s.device || "Önceki oturum") + "</b><small>" + escapeHtml(s.lastSeen ? [s.place, "son görülme: " + ago(s.lastSeen), s.createdAt ? "giriş: " + displayDate(s.createdAt.slice(0, 10)) : ""].filter(Boolean).join(" · ") : "Bu güncellemeden önce açılmış; cihaz bilgisi bir sonraki kullanımda görünür") + "</small></span></span>" +
+        (s.current ? '<span class="badge status-hazir">Bu cihaz</span>' : '<button type="button" class="secondary small-btn warn" data-sess-end="' + s.id + '">Oturumu kapat</button>') + "</li>").join("") + "</ul></div>";
+  }).join("") : '<p class="small-empty pad">Açık oturum yok.</p>';
 }
 const genPassword = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; const r = crypto.getRandomValues(new Uint32Array(10)); for (const n of r) s += c[n % c.length]; return s; };
 function openAccountDialog(role) {
@@ -1322,6 +1390,18 @@ function initFeatures() {
     const el = event.target.closest("button");
     if (!el || !labSession) return;
     if (el.dataset.accNew) openAccountDialog(el.dataset.accNew);
+    if (el.id === "sessions-refresh") loadSessions();
+    if (el.dataset.sessEnd && isAdmin()) {
+      if (!confirm("Bu cihazdaki oturum kapatılsın mı? Cihaz yeniden giriş yapmadan Orilab’ı açamaz ve bildirim almaz.")) return;
+      el.disabled = true;
+      try { await Platform.endSession(el.dataset.sessEnd); notify("Oturum kapatıldı."); loadSessions(); } catch (error) { notify(error.message); el.disabled = false; }
+    }
+    if (el.dataset.sessUser && isAdmin()) {
+      const mine = el.dataset.sessUser === labSession.user.id;
+      if (!confirm(mine ? "Bu cihaz dışındaki tüm oturumlarınız kapatılsın mı?" : "Bu hesabın tüm cihazlardaki oturumları kapatılsın mı?")) return;
+      el.disabled = true;
+      try { await Platform.endUserSessions(el.dataset.sessUser); notify("Oturumlar kapatıldı."); loadSessions(); } catch (error) { notify(error.message); el.disabled = false; }
+    }
     if (el.dataset.accPass) {
       const user = Platform.users().find((u) => u.id === el.dataset.accPass);
       const pass = prompt(user.email + " için yeni şifre (en az 6 karakter):", genPassword());
@@ -1438,6 +1518,7 @@ function initFeatures() {
     if (!canFinance()) return;
     const f = event.target.elements;
     for (const name of ["labName", "labPhone", "labAddress", "labTax", "waTemplate"]) S().settings[name] = f[name].value.trim();
+    { const n = parseInt(f.dailyCapacity.value, 10); S().settings.dailyCapacity = Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 0; }
     if (!S().settings.labName) S().settings.labName = "Orilab";
     if (localStore.save()) notify("Ayarlar kaydedildi.");
     document.activeElement?.blur();

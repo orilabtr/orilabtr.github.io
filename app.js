@@ -349,8 +349,15 @@ function renderCalendar() {
       counts.push('<span class="day-count calendar-' + kind + '" aria-hidden="true">' + count +
         ' <span class="day-count-label">' + dayLabel + '</span><span class="day-count-abbr">' + abbr + '</span></span>');
     }
+    const cap = typeof labCapacity === "function" ? labCapacity() : 0;
+    const finals = entries.filter((entry) => entry.kind === "final").length;
+    const load = cap && finals >= cap ? (finals > cap ? "over" : "full") : "";
+    if (load) {
+      labels.push(load === "over" ? "kapasite aşıldı (" + finals + " / " + cap + ")" : "kapasite dolu (" + finals + " / " + cap + ")");
+      counts.push('<span class="day-count cap-' + load + '" aria-hidden="true">' + (load === "over" ? "Yoğun " : "Dolu ") + finals + "/" + cap + "</span>");
+    }
     const description = labels.length ? labels.join(", ") : "Planlanmış iş yok";
-    days.push('<button type="button" class="calendar-day" data-day="' + date + '" aria-pressed="' + (date === agendaDay) +
+    days.push('<button type="button" class="calendar-day' + (load ? " is-" + load : "") + '" data-day="' + date + '" aria-pressed="' + (date === agendaDay) +
       '"' + (date === today ? ' aria-current="date"' : "") + ' aria-label="' + longDate.format(asDate(date)) + ", " +
       description + '"><span class="day-num">' + day + "</span>" + counts.join("") + "</button>");
   }
@@ -575,6 +582,7 @@ async function openJob(id, source) {
     controls.temporary.checked = job.temporary;
     controls.urgent.checked = isUrgent(job);
     controls.remake.checked = !!job.remake;
+    controls.remakeCause.value = job.remakeCause || "";
     const canon = Platform.canonicalType(job.type);
     const custom = job.type && !types.includes(canon);
     controls.type.value = custom ? "__custom" : canon;
@@ -584,7 +592,10 @@ async function openJob(id, source) {
     controls.status.value = "kabul";
     controls.urgent.checked = false;
     controls.remake.checked = false;
+    controls.remakeCause.value = "";
   }
+  syncRemakeCause();
+  syncDueCapacity();
   setCustomType();
   renderTemporaryWorkflow();
   onJobDialogOpen(job);
@@ -629,6 +640,7 @@ async function saveJob(event) {
   data.temporary = hasTemporary({ temporary: controls.temporary.checked, status: data.status, type: data.type });
   data.priority = controls.urgent.checked ? "acil" : "";
   data.remake = controls.remake.checked;
+  data.remakeCause = data.remake ? (data.remakeCause || "") : "";
   delete data.urgent;
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;
@@ -776,6 +788,23 @@ controls.temporary.addEventListener("change", () => {
   else renderTemporaryWorkflow();
 });
 controls.status.addEventListener("change", () => selectJobStage(controls.status.value));
+/** RPT işaretliyse neden seçimi görünür */
+function syncRemakeCause() { $("#remake-cause-label").hidden = !controls.remake.checked; }
+controls.remake.addEventListener("change", syncRemakeCause);
+/** Seçilen bitim gününde kaç teslim planlı; kapasite doluysa uyarı */
+function dueLoad(date, exceptId) { return date ? jobs.filter((job) => job.id !== exceptId && openStatus(job) && job.due === date).length : 0; }
+function syncDueCapacity() {
+  const hint = $("#due-capacity");
+  const cap = typeof labCapacity === "function" ? labCapacity() : 0;
+  const date = controls.due.value;
+  if (!cap || !date) { hint.hidden = true; return; }
+  const n = dueLoad(date, editId) + 1;
+  hint.hidden = n < cap;
+  hint.classList.toggle("over", n > cap);
+  hint.textContent = n > cap ? "Bu gün kapasite aşılıyor: " + n + " teslim / kapasite " + cap + "." : "Bu gün dolu: " + n + " teslim / kapasite " + cap + ".";
+}
+controls.due.addEventListener("input", syncDueCapacity);
+controls.due.addEventListener("change", syncDueCapacity);
 $("#temporary-next").addEventListener("click", (event) => {
   if (mutationPending || deleteDeadline !== null) return;
   selectJobStage(event.currentTarget.dataset.stage);

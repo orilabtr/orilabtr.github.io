@@ -14,22 +14,22 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Orilab">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="./icon.svg?v=orilab-69" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-69">
-  <link rel="stylesheet" href="./theme.css?v=orilab-69">
-  <link rel="stylesheet" href="./dark.css?v=orilab-69">
-  <link rel="stylesheet" href="./dark-theme.css?v=orilab-69">
+  <link rel="icon" href="./icon.svg?v=orilab-70" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-70">
+  <link rel="stylesheet" href="./theme.css?v=orilab-70">
+  <link rel="stylesheet" href="./dark.css?v=orilab-70">
+  <link rel="stylesheet" href="./dark-theme.css?v=orilab-70">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script src="./platform.js?v=orilab-69" defer></script>
-  <script src="./files.js?v=orilab-69" defer></script>
-  <script src="./features.js?v=orilab-69" defer></script>
-  <script src="./app.js?v=orilab-69" defer></script>
+  <script src="./platform.js?v=orilab-70" defer></script>
+  <script src="./files.js?v=orilab-70" defer></script>
+  <script src="./features.js?v=orilab-70" defer></script>
+  <script src="./app.js?v=orilab-70" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar" aria-label="Ana menü">
       <a class="brand" href="#panom">
-        <img class="brand-mark" src="./icon.svg?v=orilab-69" width="42" height="42" alt="">
+        <img class="brand-mark" src="./icon.svg?v=orilab-70" width="42" height="42" alt="">
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
@@ -193,6 +193,7 @@
               <label class="jf-flag jf-flag-urgent"><input type="checkbox" name="urgent">Acil</label>
               <label class="jf-flag jf-flag-remake" title="Yeniden yapım"><input type="checkbox" name="remake">RPT</label>
             </div>
+            <label class="jf-cause" id="remake-cause-label" hidden>RPT nedeni<select name="remakeCause"><option value="">Seçilmedi</option><option>Renk</option><option>Uyum / oturma</option><option>Kırık / çatlak</option><option>Ölçü hatası</option><option>Diğer</option></select></label>
           </section>
           <section class="temporary-flow" id="temporary-flow" aria-labelledby="temporary-flow-title" hidden>
             <div class="temporary-flow-head">
@@ -208,7 +209,7 @@
             <h3 class="jf-title" id="job-extra-title"><span class="jf-num">2</span>Tarih ve diş</h3>
             <div class="form-grid jf-three">
               <label>Giriş<input type="date" name="received"></label>
-              <label class="jf-due">Bitim<input type="date" name="due"></label>
+              <label class="jf-due">Bitim<input type="date" name="due"><small class="field-hint cap-hint" id="due-capacity" hidden></small></label>
               <label><span id="trial-date-label">Prova tarihi</span><input type="date" name="trial"></label>
             </div>
             <div class="form-grid jf-three">

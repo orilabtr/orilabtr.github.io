@@ -264,7 +264,7 @@
     const notes = String(j.doctorNotes || "").split("\n").filter(Boolean);
     const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["İmplant", Platform.implantSummary(j.implant)], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
       ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)], ["Öncelik", j.priority === "acil" ? "Acil" : ""],
-      ["RPT", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
+      ["RPT", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeCause ? " · " + j.remakeCause : "") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
     let actions = "";
     if (isProva(j)) actions = '<div class="action-box"><h3>Prova sonucunu bildirin</h3><textarea id="act-note" rows="2" maxlength="500" placeholder="Not (düzeltme istiyorsanız ne değişmeli?)"></textarea><div class="side-actions">' +
       '<button type="button" class="primary" data-act="approve">' + ico("check") + 'Provayı onayla</button><button type="button" class="secondary warn" data-act="revise">Düzeltme iste</button></div></div>';
@@ -272,10 +272,11 @@
     else if (["hazir", "teslim"].includes(j.status) && !j.clinicReceivedAt) actions = '<div class="action-box"><h3>İşi teslim aldınız mı?</h3><p>Onayınız laboratuvara iletilir.</p><div class="side-actions"><button type="button" class="primary" data-act="received">' + ico("check") + "Teslim aldım</button></div></div>";
     else if (j.clinicReceivedAt) actions = '<p class="ok-line">' + ico("check") + " Teslim alındı · " + Live.dayClock(j.clinicReceivedAt) + "</p>";
     if (j.status === "teslim") actions += '<details class="action-box remake-box"><summary title="Yeniden yapım">RPT</summary><p>Uymayan veya sorunlu iş için laboratuvara yeni bir iş olarak iletilir.</p>' +
-      '<textarea id="remake-note" rows="2" maxlength="500" placeholder="Neden? Örn. Kontakt açık, renk uymadı"></textarea><label class="check-line"><input type="checkbox" id="remake-urgent">Acil</label>' +
+      '<label class="remake-cause">Neden<select id="remake-cause"><option value="">Seçilmedi</option><option>Renk</option><option>Uyum / oturma</option><option>Kırık / çatlak</option><option>Ölçü hatası</option><option>Diğer</option></select></label>' +
+      '<textarea id="remake-note" rows="2" maxlength="500" placeholder="Açıklama. Örn. Kontakt açık, renk uymadı"></textarea><label class="check-line"><input type="checkbox" id="remake-urgent">Acil</label>' +
       '<div class="side-actions"><button type="button" class="secondary warn" data-act="remake">RPT gönder</button></div></details>';
     const wasOpen = !!$("#detail-body .remake-box")?.open;
-    const draft = { remake: $("#remake-note")?.value || "", act: $("#act-note")?.value || "", thread: $("#thread-input")?.value || "" };
+    const draft = { cause: $("#remake-cause")?.value || "", remake: $("#remake-note")?.value || "", act: $("#act-note")?.value || "", thread: $("#thread-input")?.value || "" };
     $("#detail-body").innerHTML = Live.widget(j) + Live.timeline(j) + actions +
       '<dl class="kv detail-kv">' + info.map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
       (j.status !== "talep" ? '<div class="repeat-line"><button type="button" class="secondary" data-repeat="' + j.id + '">' + ico("plus") + "Aynı işi tekrar gönder</button><small>Bilgiler yeni iş formuna dolar; tarihleri seçip gönderirsiniz.</small></div>" : "") +
@@ -284,6 +285,7 @@
       '<form class="thread-form" id="thread-form"><label class="sr-only" for="thread-input">Laboratuvara not</label><input id="thread-input" maxlength="300" placeholder="Laboratuvara not yazın…" autocomplete="off"><button class="secondary" type="submit">' + ico("send") + "Gönder</button></form>";
     if (wasOpen && $("#detail-body .remake-box")) $("#detail-body .remake-box").open = true;
     if ($("#remake-note")) $("#remake-note").value = draft.remake;
+    if ($("#remake-cause")) $("#remake-cause").value = draft.cause;
     if ($("#act-note")) $("#act-note").value = draft.act;
     if ($("#thread-input")) $("#thread-input").value = draft.thread;
     paint(dlg);
@@ -382,7 +384,7 @@
       if (action === "cancel" && !confirm("Talep geri çekilsin mi?")) return;
       el.disabled = true;
       try {
-        const res = await Platform.clinicAction(orgId, openId, action, note, S.user.name, action === "remake" ? { urgent: !!$("#remake-urgent")?.checked } : {});
+        const res = await Platform.clinicAction(orgId, openId, action, note, S.user.name, action === "remake" ? { urgent: !!$("#remake-urgent")?.checked, cause: $("#remake-cause")?.value || "" } : {});
         if (action === "remake") { toast("RPT laboratuvara iletildi."); if (res) setTimeout(() => openDetail(res.id), 50); return; }
         toast({ approve: "Prova onayı laboratuvara iletildi.", revise: "Düzeltme talebi laboratuvara iletildi.", cancel: "Talep geri çekildi.", received: "Teslim onayınız iletildi." }[action]);
         if (!res) $("#detail").close();
