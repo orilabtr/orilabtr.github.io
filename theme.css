@@ -458,3 +458,4 @@ input[type="checkbox"] { accent-color: var(--lila); }
 @media (max-width: 560px) { .audit-list li { grid-template-columns: 1fr; } .audit-list time { grid-row: auto; } }
 
 .side-nav a[hidden] { display: none !important; }
+.small-btn.is-on { background: #eeebfa; border-color: #c9bff0; color: #5a48b0; }

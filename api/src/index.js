@@ -128,7 +128,7 @@ class Store {
 }
 
 /* ---------- Yardımcılar ---------- */
-const publicUser = (u) => ({ id: u.id, role: u.role, admin: !!u.admin, active: u.active !== false, name: u.name, email: u.email, phone: u.phone || "", orgId: u.orgId, createdAt: u.createdAt });
+const publicUser = (u) => ({ id: u.id, role: u.role, admin: !!u.admin, finance: !!u.finance, active: u.active !== false, name: u.name, email: u.email, phone: u.phone || "", orgId: u.orgId, createdAt: u.createdAt });
 const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], doctors: o.doctors || [], createdAt: o.createdAt });
 /** Hekim adlarını temizler: boşları atar, tekrarları birleştirir, en fazla 60 hekim. */
 function cleanDoctors(list) {
@@ -430,6 +430,23 @@ function auditDiff(before, after) {
   return out.join(" · ");
 }
 
+/* ---------- Fiyat / cari / tahsilat yetkisi ----------
+   Yönetici (admin) her şeyi görür. Yöneticinin "Admin" yaptığı laboratuvar hesapları (finance)
+   fiyat listesi, cari ve tahsilatları görür. Diğer laboratuvar hesaplarına bu veriler hiç gönderilmez. */
+const canFinance = (u) => !!(u && u.role === "lab" && (u.admin || u.finance));
+const MONEY_KEYS = ["prices", "clinicPrices", "payments", "jobPrices"];
+const JOB_MONEY = ["price", "priceNote", "paid", "invoiceNo"];
+function labDataFor(user, data) {
+  if (canFinance(user) || !data || typeof data !== "object") return data;
+  const out = { ...data };
+  for (const k of MONEY_KEYS) delete out[k];
+  if (out.clinics && typeof out.clinics === "object") {
+    out.clinics = Object.fromEntries(Object.entries(out.clinics).map(([k, c]) => { const { discount, ...rest } = c || {}; return [k, rest]; }));
+  }
+  return out;
+}
+const jobFor = (user, j) => { if (canFinance(user)) return j; const o = { ...j }; for (const k of JOB_MONEY) delete o[k]; return o; };
+
 /* ---------- Kullanıcıya göre görünüm ---------- */
 /** Kliniğe gönderilen iş alanları: laboratuvarın iç notu, fiyatı, teknisyeni vb. gitmez. */
 const CLINIC_VIEW = ["id", "labId", "clinicOrgId", "clinic", "doctor", "patientCode", "type", "shade", "units", "teeth", "impression", "temporary", "priority", "due", "trial", "received",
@@ -441,8 +458,8 @@ async function stateFor(store, me) {
   if (user.role === "lab") {
     const [orgs, users, jobs, notifications, labRow] = await Promise.all([store.orgs(), store.users(), store.jobsWhere("labId", org.id), store.notifications(org.id),
       store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(org.id).first()]);
-    const labData = labRow ? { data: JSON.parse(labRow.data), updatedAt: labRow.updatedAt } : null;
-    return { revision, me: publicUser(user), org: publicOrg(org), orgs: orgs.map(publicOrg), users: users.map(publicUser), jobs, notifications, labData };
+    const labData = labRow ? { data: labDataFor(user, JSON.parse(labRow.data)), updatedAt: labRow.updatedAt } : null;
+    return { revision, me: publicUser(user), org: publicOrg(org), orgs: orgs.map(publicOrg), users: users.map(publicUser), jobs: jobs.map((j) => jobFor(user, j)), notifications, labData };
   }
   const labs = await Promise.all((org.labIds || []).map((id) => store.org(id)));
   const [jobs, notifications] = await Promise.all([store.jobsWhere("clinicOrgId", org.id), store.notifications(org.id)]);
@@ -523,6 +540,16 @@ const actions = {
     else store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ? AND token <> ?").bind(target.id, me.token));
     await store.commit();
     return true;
+  },
+  async setFinance(store, me, a) {
+    requireAdmin(me);
+    const target = await store.user(a.userId);
+    if (!target || target.role !== "lab") throw new ApiError("Laboratuvar hesabı bulunamadı.", 404);
+    if (target.admin) throw new ApiError("Yönetici hesabı zaten her şeyi görür.");
+    target.finance = !!a.finance;
+    store.putUser(target);
+    await store.commit();
+    return publicUser(target);
   },
   async setActive(store, me, a) {
     requireAdmin(me);
@@ -614,19 +641,33 @@ const actions = {
   async saveLabData(store, me, a) {
     requireLab(me);
     if (!a.data || typeof a.data !== "object" || Array.isArray(a.data)) throw new ApiError("Laboratuvar verisi okunamadı.");
-    const raw = JSON.stringify(a.data);
-    if (raw.length > 500000) throw new ApiError("Laboratuvar verisi çok büyük.", 413);
     const updatedAt = now();
     // Başka cihaz bu arada kaydettiyse üzerine yazma: güncel kopyayı döndür, istemci birleştirsin
     const cur = await store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(me.org.id).first();
-    if (cur && a.base !== undefined && a.base !== cur.updatedAt) return { conflict: true, data: JSON.parse(cur.data), updatedAt: cur.updatedAt };
+    if (cur && a.base !== undefined && a.base !== cur.updatedAt) return { conflict: true, data: labDataFor(me.user, JSON.parse(cur.data)), updatedAt: cur.updatedAt };
+    let next = a.data;
+    if (!canFinance(me.user)) {
+      // Yetkisiz hesap fiyat / tahsilat / iskonto göremez ve değiştiremez: sunucudaki değerler korunur
+      const old = cur ? JSON.parse(cur.data) : {};
+      next = { ...a.data };
+      for (const k of MONEY_KEYS) { if (old[k] !== undefined) next[k] = old[k]; else delete next[k]; }
+      if (next.clinics && typeof next.clinics === "object") {
+        next.clinics = Object.fromEntries(Object.entries(next.clinics).map(([k, c]) => {
+          const { discount, ...rest } = c || {};
+          const prev = old.clinics?.[k]?.discount;
+          return [k, prev !== undefined ? { ...rest, discount: prev } : rest];
+        }));
+      }
+    }
+    const raw = JSON.stringify(next);
+    if (raw.length > 500000) throw new ApiError("Laboratuvar verisi çok büyük.", 413);
     const res = await store.db.prepare(cur
       ? "UPDATE lab_data SET data = ?, updatedAt = ? WHERE labId = ? AND updatedAt = ?"
       : "INSERT INTO lab_data (labId, data, updatedAt) VALUES (?, ?, ?) ON CONFLICT(labId) DO NOTHING")
       .bind(...(cur ? [raw, updatedAt, me.org.id, cur.updatedAt] : [me.org.id, raw, updatedAt])).run();
     if (!res.meta.changes) {
       const now2 = await store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(me.org.id).first();
-      return { conflict: true, data: now2 ? JSON.parse(now2.data) : {}, updatedAt: now2?.updatedAt || null };
+      return { conflict: true, data: now2 ? labDataFor(me.user, JSON.parse(now2.data)) : {}, updatedAt: now2?.updatedAt || null };
     }
     await store.commit();
     return { updatedAt };
@@ -644,6 +685,7 @@ const actions = {
     requireLab(me);
     const data = cleanJobInput(a.data);
     delete data.files;
+    if (!canFinance(me.user)) for (const k of JOB_MONEY) delete data[k];
     const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(data.clinic));
     const status = data.status || "kabul";
     const sub = /^[\w-]{6,80}$/.test(String(a.data?.submissionKey || "")) ? "sub-" + a.data.submissionKey : null;
@@ -652,12 +694,12 @@ const actions = {
     if (!(await store.insertJob(j))) {
       // Aynı form iki kez gönderildi: ilk kaydı döndür
       const row = await store.db.prepare("SELECT id, data FROM jobs WHERE legacyKey = ?").bind(sub).first();
-      if (row) return { ...JSON.parse(row.data), id: row.id };
+      if (row) return jobFor(me.user, { ...JSON.parse(row.data), id: row.id });
       throw new ApiError("İş kaydedilemedi; yeniden deneyin.");
     }
     if (clinic) store.notify(clinic.id, j.id, "Laboratuvar işinizi kaydetti: " + stageMessage(j));
     await store.commit();
-    return j;
+    return jobFor(me.user, j);
   },
   async updateJobByLab(store, me, a) {
     requireLab(me);
@@ -667,6 +709,7 @@ const actions = {
     if (patch.version != null && Number(patch.version) !== j.version) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
     const data = cleanJobInput(patch);
     delete data.files; // dosyalar yalnızca yükleme/silme ile değişir
+    if (!canFinance(me.user)) for (const k of JOB_MONEY) delete data[k];
     const prev = j.status;
     const prevClinic = j.clinic;
     const expected = j.version;
@@ -681,7 +724,7 @@ const actions = {
     if (!(await store.updateJob(j, expected))) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
     if (prev !== j.status && j.clinicOrgId) store.notify(j.clinicOrgId, j.id, stageMessage(j));
     await store.commit();
-    return j;
+    return jobFor(me.user, j);
   },
   async deleteJobByLab(store, me, a, env) {
     requireLab(me);
