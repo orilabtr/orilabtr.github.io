@@ -564,8 +564,9 @@ async function openJob(id, source) {
     controls.temporary.checked = job.temporary;
     controls.urgent.checked = isUrgent(job);
     controls.remake.checked = !!job.remake;
-    const custom = job.type && !types.includes(job.type);
-    controls.type.value = custom ? "__custom" : job.type;
+    const canon = Platform.canonicalType(job.type);
+    const custom = job.type && !types.includes(canon);
+    controls.type.value = custom ? "__custom" : canon;
     controls.customType.value = custom ? job.type : "";
   } else {
     controls.received.value = today;

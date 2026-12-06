@@ -202,10 +202,15 @@ const num = (value) => { const n = Number(String(value).replace(",", ".")); retu
 
 function unitPrice(clinic, type) {
   const key = clinicKey(clinic);
-  const special = S().clinicPrices[key]?.[type];
-  if (special != null && special !== "") return { price: Number(special), special: true };
-  const base = S().prices[type];
-  if (base != null && base !== "") return { price: Number(base), special: false };
+  // Adı değişen türlerde eski adla girilmiş fiyat da bulunur
+  for (const t of Platform.typeKeys(type)) {
+    const special = S().clinicPrices[key]?.[t];
+    if (special != null && special !== "") return { price: Number(special), special: true };
+  }
+  for (const t of Platform.typeKeys(type)) {
+    const base = S().prices[t];
+    if (base != null && base !== "") return { price: Number(base), special: false };
+  }
   return null;
 }
 /* RPT (yeniden yapım) işlerinin ücreti normal iş ücretinden ayrı tutulur ve ayrı gösterilir. */
@@ -341,10 +346,11 @@ function boardNext(status, job = {}) {
   if (temporaryStages.has(status) && temporaryNext[status]) return temporaryNext[status][0];
   if (status === "tasarim" && hasTemporary(job)) return "gecici";
   // Her iş aynı yoldan geçmez: sinter yalnızca zirkonda, kazıma hareketli protez ve plaklarda yok.
-  const type = (job.type || "").toLocaleLowerCase("tr-TR");
-  const noMill = ["total protez", "bölümlü protez", "esnek protez", "tamir / besleme", "şeffaf plak / retainer", "beyazlatma plağı"].includes(type);
+  const type = Platform.canonicalType(job.type || "").toLocaleLowerCase("tr-TR");
+  const fam = Platform.typeFamily(job.type);
+  const noMill = ["total", "bolumlu", "esnek", "tamir", "waxup", "rehber", "tasarim"].includes(fam) || /şeffaf|beyazlatma|koruyucu|ortodontik/.test(type);
   const order = (DEMO ? ["talep", "kabul", "tasarim", "kazima", "sinter", "uretim", "prova", "hazir", "teslim"] : ["kabul", "tasarim", "kazima", "uretim", "prova", "hazir", "teslim"])
-    .filter((s) => s === status || ((s !== "sinter" || !type || type.includes("zirkon")) && (s !== "kazima" || !noMill)));
+    .filter((s) => s === status || ((s !== "sinter" || !type || type.includes("zirkon") || type.includes("tam çene")) && (s !== "kazima" || !noMill)));
   const index = order.indexOf(status);
   return index >= 0 && index < order.length - 1 ? order[index + 1] : null;
 }

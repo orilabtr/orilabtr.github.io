@@ -36,36 +36,56 @@ const Platform = (() => {
     ["talep", "Talep"], ["kabul", "Kabul"], ["tasarim", "Tasarım"], ["kazima", "Kazıma"], ["sinter", "Sinter"],
     ["uretim", "Bitim"], ["prova", "Prova"], ["hazir", "Hazır"], ["teslim", "Teslim"]
   ];
+  /* İş türleri: gruplu ve açıklayıcı. Ayrıntı (malzeme, marka, renk tonu) hekim notuna yazılır. */
   const WORK_TYPE_GROUPS = [
-    ["Sabit protez", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "İnley / Onley", "Maryland", "Post-core"]],
-    ["İmplant", ["İmplant üstü zirkon", "İmplant üstü metal porselen", "İmplant üstü hibrit", "All-on-4 / All-on-6 hibrit", "İmplant üstü barlı overdenture", "İmplant üstü barsız overdenture", "İmplant üstü bar", "Kişiye özel abutment"]],
-    ["Hareketli protez", ["Total protez", "Bölümlü protez", "Esnek protez", "Tamir / Besleme"]],
+    ["Sabit protez · diş üstü", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "Lazer sinter metal porselen",
+      "İnley / Onley", "Endokron", "Maryland", "Post-core", "Teleskop kron", "Hassas tutuculu kron"]],
+    ["İmplant üstü sabit · tek diş ve köprü", ["İmplant üstü zirkon", "İmplant üstü E.max", "İmplant üstü metal porselen", "Kişiye özel abutment"]],
+    ["İmplant üstü sabit · tam çene", ["Toronto köprü (bar + akrilik diş)", "Bar üstü zirkon köprü (bar + zirkon diş)", "Monolitik zirkon tam çene",
+      "All-on-4 / All-on-6 hibrit", "İmplant üstü hibrit"]],
+    ["İmplant üstü hareketli · overdenture", ["Barlı overdenture (bar + çıkan protez)", "Barsız overdenture (locator / top)"]],
+    ["Sadece alt yapı · diş yok", ["Sadece bar (dişsiz)", "Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
+    ["Hareketli protez", ["Total protez", "İmmediat protez", "Bölümlü protez", "Akrilik bölümlü protez", "Esnek protez", "Hassas tutuculu protez",
+      "Teleskopik protez", "Tamir / Besleme"]],
     ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
-    ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Cerrahi rehber", "Mock-up / Wax-up"]]
+    ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Sporcu ağız koruyucu", "Horlama apareyi", "Ortodontik aparey", "Cerrahi rehber"]],
+    ["Model ve tasarım", ["Mock-up / Wax-up", "Dijital tasarım (yalnız tasarım)", "3D model baskısı", "Kişisel ölçü kaşığı", "Mum kapanış / kaide plak"]]
   ];
+  /** Adı değişen eski iş türleri → yeni ad (eski kayıtlar ve fiyat listesi bozulmasın) */
+  const TYPE_ALIASES = {
+    "İmplant üstü bar": "Sadece bar (dişsiz)",
+    "İmplant üstü barlı overdenture": "Barlı overdenture (bar + çıkan protez)",
+    "İmplant üstü barsız overdenture": "Barsız overdenture (locator / top)",
+    "İmplant destekli overdenture": "Barlı overdenture (bar + çıkan protez)"
+  };
+  const canonicalType = (t) => TYPE_ALIASES[t] || t;
+  /** Fiyat aramak için bir türün tüm adları (yeni ad + eski adlar) */
+  const typeKeys = (t) => { const c = canonicalType(t); return [...new Set([t, c, ...Object.keys(TYPE_ALIASES).filter((k) => TYPE_ALIASES[k] === c)])]; };
   const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
-  const workTypeOptions = (selected) => WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' +
+  const workTypeOptions = (selected) => (selected = canonicalType(selected), WORK_TYPE_GROUPS).map(([group, list]) => '<optgroup label="' + group + '">' +
     list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
 
   /* --- İş türüne göre aşama anlatımı ve animasyon ---
      Her işin üretimi farklıdır: total protezde dişler dizilir, implantta üst yapı hazırlanır, plak termoformla basılır. */
   function typeFamily(type) {
-    const t = String(type || "").toLocaleLowerCase("tr-TR");
+    const t = String(canonicalType(type) || "").toLocaleLowerCase("tr-TR");
     if (/abutment/.test(t)) return "abutment";
-    if (/bar/.test(t) && /implant/.test(t)) return "bar";
-    if (/all-on|hibrit/.test(t)) return "hibrit";
-    if (/implant/.test(t) && /geçici/.test(t)) return "gecici";
+    if (/sadece bar|barlı overdenture/.test(t)) return "bar";
+    if (/barsız overdenture/.test(t)) return "implant";
+    if (/toronto|all-on|hibrit|bar üstü/.test(t)) return "hibrit";
+    if (/tam çene/.test(t)) return "seramik";
+    if (/geçici/.test(t)) return "gecici";
     if (/implant/.test(t)) return "implant";
-    if (/total/.test(t)) return "total";
-    if (/bölümlü/.test(t)) return "bolumlu";
+    if (/total|immediat/.test(t)) return "total";
+    if (/bölümlü|hassas tutuculu protez|teleskopik/.test(t)) return "bolumlu";
     if (/esnek/.test(t)) return "esnek";
     if (/tamir|besleme/.test(t)) return "tamir";
-    if (/cerrahi rehber/.test(t)) return "rehber";
-    if (/plak|retainer|plağı/.test(t)) return "plak";
-    if (/mock-up|wax-up/.test(t)) return "waxup";
-    if (/geçici/.test(t)) return "gecici";
-    if (/metal destekli|metal porselen/.test(t)) return "metal";
-    if (/zirkon|e\.max|veneer|inley|onley|maryland/.test(t)) return "seramik";
+    if (/cerrahi rehber|3d model/.test(t)) return "rehber";
+    if (/mock-up|wax-up|mum |kaşı/.test(t)) return "waxup";
+    if (/plak|retainer|plağı|koruyucu|aparey/.test(t)) return "plak";
+    if (/dijital tasarım/.test(t)) return "tasarim";
+    if (/metal/.test(t)) return "metal";
+    if (/zirkon|e\.max|veneer|inley|onley|maryland|endokron|teleskop kron|hassas tutuculu kron/.test(t)) return "seramik";
     if (/post/.test(t)) return "post";
     return "";
   }
@@ -82,7 +102,8 @@ const Platform = (() => {
     esnek: ["Esnek protez hazırlanıyor", "denture"],
     tamir: ["Tamir ve besleme yapılıyor", "denture"],
     plak: ["Plak basılıyor ve kenarları düzeltiliyor", "plate"],
-    rehber: ["Cerrahi rehber basılıyor", "print"],
+    rehber: ["3D yazıcıda basılıyor", "print"],
+    tasarim: ["Dijital tasarım yapılıyor", "design"],
     waxup: ["Mum modelaj yapılıyor", "brush"],
     gecici: ["Geçici hazırlanıyor", "print"]
   };
@@ -98,7 +119,7 @@ const Platform = (() => {
   }
 
   /* --- İmplant işleri: ayrıntı hekim notuna yazılır; notun yanında yanıp sönen "?" ipucu --- */
-  const isImplantType = (t) => /implant|all-on|abutment/i.test(String(t || "").replace(/İ/g, "I"));
+  const isImplantType = (t) => /implant|all-on|abutment|toronto|overdenture|sadece bar|bar üstü|tam çene/.test(String(canonicalType(t) || "").toLocaleLowerCase("tr-TR"));
   /** Eski kayıtlarda kalan implant ayrıntısı (artık formda yok) */
   function implantSummary(imp) {
     if (!imp) return "";
@@ -322,7 +343,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
