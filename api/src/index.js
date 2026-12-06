@@ -10,7 +10,7 @@ const STAGE_LABELS = {
   gecici_duzeltme: "Geçici düzeltiliyor", hekim_onay: "Hekim onayladı", kazima: "İş kazımada", sinter: "Sinter fırınında",
   uretim: "Üretime alındı", prova: "Provaya gönderildi", hazir: "Teslime hazır", teslim: "Teslim edildi", red: "Laboratuvar talebi reddetti"
 };
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 365; // kullanıldıkça uzar; kişi çıkış yapana kadar oturum açık kalır
 const MAX_BODY = 600000;
 
 const now = () => new Date().toISOString();

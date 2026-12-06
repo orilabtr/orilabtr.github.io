@@ -159,12 +159,12 @@ const Platform = (() => {
 
   /* --- Oturum anahtarı --- */
   const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
-  function setToken(t, remember) {
-    try {
-      sessionStorage.setItem(TOKEN_KEY, t);
-      if (remember) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY);
-    } catch { /* yok say */ }
+  /** Oturum her zaman bu cihazda saklanır: tarayıcı kapansa da kişi "Çıkış yap" diyene kadar açık kalır. */
+  function setToken(t) {
+    try { sessionStorage.setItem(TOKEN_KEY, t); localStorage.setItem(TOKEN_KEY, t); } catch { /* yok say */ }
   }
+  // Eski girişlerde yalnızca bu sekmede tutulan oturumu kalıcı yap
+  try { const st = sessionStorage.getItem(TOKEN_KEY); if (st && !localStorage.getItem(TOKEN_KEY)) localStorage.setItem(TOKEN_KEY, st); } catch { /* yok say */ }
   function clearToken() { try { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); } catch { /* yok say */ } }
 
   /* --- Sunucu --- */
@@ -289,7 +289,7 @@ const Platform = (() => {
   const needsSetup = () => setupNeeded;
   async function login(email, password, remember) {
     const out = await request("/api/login", { method: "POST", body: { email, password } });
-    setToken(out.token, remember);
+    setToken(out.token);
     etag = "";
     apply(out.state);
     startPolling();
@@ -297,7 +297,7 @@ const Platform = (() => {
   }
   async function setupLab(form) {
     const out = await request("/api/setup", { method: "POST", body: form });
-    setToken(out.token, true);
+    setToken(out.token);
     setupNeeded = false;
     apply(out.state);
     startPolling();
