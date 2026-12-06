@@ -199,6 +199,7 @@
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
       '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
+      '<div id="nj-implant-wrap" hidden>' + Platform.implantFields("nj-implant") + "</div>" +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<div class="nj-row"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label></div>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü</label></fieldset>' +
@@ -219,7 +220,7 @@
     if (dlg.contains(active) && active.matches("textarea, input")) { Live.tick(dlg); return; }
     $("#detail-title").textContent = "#" + j.id + " · " + j.patientCode + " · " + j.type;
     const notes = String(j.doctorNotes || "").split("\n").filter(Boolean);
-    const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
+    const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["İmplant", Platform.implantSummary(j.implant)], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
       ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)], ["Öncelik", j.priority === "acil" ? "Acil" : ""],
       ["RPT", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
     let actions = "";
@@ -352,6 +353,7 @@
     if (e.target.id === "nj-type") {
       const other = e.target.value === "__other";
       $("#nj-other").hidden = !other;
+      $("#nj-implant-wrap").hidden = !Platform.isImplantType(e.target.value);
       if (other) $("#nj-other input").focus();
     }
   });
@@ -379,7 +381,7 @@
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
           doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || null,
-          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
+          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, implant: Platform.isImplantType(type) ? Platform.readImplant($("#nj-implant")) : null, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
       draftTeeth.clear();

@@ -872,7 +872,7 @@ function printJob(job) {
   const teeth = parseTeeth(job.teeth);
   const chart = toothRows.map((row) => '<div class="p-teeth">' + row.map((t, i) => (i === 8 ? '<i class="p-mid"></i>' : "") + '<span class="' + (teeth.has(t) ? "on" : "") + '">' + t + "</span>").join("") + "</div>").join("");
   const amount = jobAmount(job);
-  const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade],
+  const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade], ["İmplant", Platform.implantSummary(job.implant)],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
     ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["RPT", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);
@@ -921,7 +921,7 @@ function printDelivery(list) {
     const total = items.reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
     return '<section class="p-page">' + printHeader("Teslim İrsaliyesi") + '<p class="p-to"><b>Teslim edilen:</b> ' + escapeHtml(clinic) + "</p>" +
       '<table class="p-table p-list"><thead><tr><th>İş no</th><th>Hasta / iş</th><th>Hekim</th><th>İş türü</th><th>Üye</th><th>Tutar</th></tr></thead><tbody>' +
-      items.map((job) => { const a = jobAmount(job); return "<tr><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.remake ? " (yeniden yapım)" : "") +
+      items.map((job) => { const a = jobAmount(job); return "<tr><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.implant ? '<br><small>' + escapeHtml(Platform.implantSummary(job.implant)) + "</small>" : "") + (job.remake ? " (RPT)" : "") +
         "</td><td>" + escapeHtml(job.units || "") + "</td><td>" + (a != null ? fmtMoney(a) : "") + "</td></tr>"; }).join("") +
       '</tbody><tfoot><tr><th colspan="5">Toplam (' + items.length + " iş)</th><th>" + fmtMoney(total) + "</th></tr></tfoot></table>" +
       '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div></section>';

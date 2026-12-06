@@ -231,6 +231,16 @@ async function downloadFile(env, store, me, key) {
 const JOB_FIELDS = { clinic: 100, doctor: 80, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
   material: 80, implant: 120, priority: 20, price: 20, priceNote: 200, impression: 40, files: 400, deliveryNote: 400, invoiceNo: 40, paid: 20 };
 
+/** İmplant ayrıntısı: yalnızca bilinen alanlar, kısa metin */
+function cleanImplant(v) {
+  if (typeof v === "string") return text(v, 120) || null;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = {};
+  for (const k of ["bar", "barMaterial", "retention", "connection", "brand"]) if (v[k]) o[k] = text(String(v[k]), 60);
+  const n = Number(v.count);
+  if (Number.isInteger(n) && n > 0 && n <= 12) o.count = n;
+  return Object.keys(o).length ? o : null;
+}
 /** Laboratuvar formundan gelen alanları temizler; bilinmeyen kısa alanları da korur. */
 function cleanJobInput(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new ApiError("İş kaydını kontrol edin.");
@@ -244,6 +254,7 @@ function cleanJobInput(data) {
     else if (Array.isArray(v) || typeof v === "object") { const s = JSON.stringify(v); if (s.length < 4000) out[k] = v; }
   }
   if (out.status != null && !STAGES.has(out.status)) throw new ApiError("Geçerli bir aşama seçin.");
+  if (out.implant != null) out.implant = cleanImplant(out.implant);
   for (const k of ["received", "due", "trial"]) if (out[k] && !/^\d{4}-\d{2}-\d{2}$/.test(out[k])) out[k] = "";
   if (out.units != null && out.units !== "") { const n = Number(out.units); out.units = Number.isSafeInteger(n) && n > 0 ? n : null; }
   return out;

@@ -444,6 +444,14 @@ function setCustomType() {
   const custom = controls.type.value === "__custom";
   $("#custom-type-label").hidden = !custom;
   if (!custom) controls.customType.value = "";
+  setImplantBox();
+}
+/** İmplant türünde bar / malzeme / tutucu satırını gösterir; mevcut seçimleri korur */
+function setImplantBox(value) {
+  const wrap = $("#jf-implant-wrap");
+  const show = Platform.isImplantType(controls.type.value);
+  if (value !== undefined || !wrap.firstChild) wrap.innerHTML = Platform.implantFields("jf-implant", value || {}, "jf-implant");
+  wrap.hidden = !show;
 }
 
 function renderTemporaryWorkflow() {
@@ -566,7 +574,9 @@ async function openJob(id, source) {
     const custom = job.type && !types.includes(job.type);
     controls.type.value = custom ? "__custom" : job.type;
     controls.customType.value = custom ? job.type : "";
+    setImplantBox(job.implant || {});
   } else {
+    setImplantBox({});
     controls.received.value = today;
     controls.status.value = "kabul";
     controls.urgent.checked = false;
@@ -616,6 +626,7 @@ async function saveJob(event) {
   data.temporary = hasTemporary({ temporary: controls.temporary.checked, status: data.status, type: data.type });
   data.priority = controls.urgent.checked ? "acil" : "";
   data.remake = controls.remake.checked;
+  data.implant = Platform.isImplantType(data.type) ? Platform.readImplant($("#jf-implant")) : null;
   delete data.urgent;
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;

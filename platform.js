@@ -38,7 +38,7 @@ const Platform = (() => {
   ];
   const WORK_TYPE_GROUPS = [
     ["Sabit protez", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "İnley / Onley", "Maryland", "Post-core"]],
-    ["İmplant", ["İmplant üstü zirkon", "İmplant üstü metal porselen", "İmplant üstü hibrit", "Kişiye özel abutment", "İmplant destekli overdenture"]],
+    ["İmplant", ["İmplant üstü zirkon", "İmplant üstü metal porselen", "İmplant üstü hibrit", "All-on-4 / All-on-6 hibrit", "İmplant üstü barlı overdenture", "İmplant üstü barsız overdenture", "Kişiye özel abutment", "İmplant destekli overdenture"]],
     ["Hareketli protez", ["Total protez", "Bölümlü protez", "Esnek protez", "Tamir / Besleme"]],
     ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
     ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Cerrahi rehber", "Mock-up / Wax-up"]]
@@ -46,6 +46,51 @@ const Platform = (() => {
   const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
   const workTypeOptions = (selected) => WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' +
     list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
+
+  /* --- İmplant ayrıntıları (bar, malzeme, tutucu, bağlantı, marka, sayı) --- */
+  const IMPLANT_FIELDS = [
+    ["bar", "Bar", ["Barsız", "Barlı"]],
+    ["barMaterial", "Bar malzemesi", ["Titanyum", "Kobalt-krom", "Zirkonyum", "PEEK", "Diğer"]],
+    ["retention", "Tutucu", ["Locator", "Top (ball)", "Klips", "Mıknatıs"]],
+    ["connection", "Bağlantı", ["Vidalı", "Simante"]]
+  ];
+  const IMPLANT_BRANDS = ["Straumann", "Nobel Biocare", "Osstem", "Megagen", "Dentium", "Bego", "Zimmer Biomet", "Neodent", "MIS", "Bredent", "Medentika", "Implance", "Nucleoss"];
+  const isImplantType = (t) => /implant|all-on|abutment/i.test(String(t || "").replace(/İ/g, "I"));
+  const escA = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  /** İmplant satırı: hepsi isteğe bağlı. Barsız seçilince bar malzemesi gizlenir. */
+  function implantFields(id, value = {}, cls = "") {
+    const v = value && typeof value === "object" ? value : {};
+    const sel = ([key, label, opts]) => '<label data-imp-field="' + key + '"' + (key === "barMaterial" && v.bar === "Barsız" ? " hidden" : "") + ">" + label +
+      '<select data-imp="' + key + '"><option value="">—</option>' + opts.map((o) => "<option" + (v[key] === o ? " selected" : "") + ">" + o + "</option>").join("") + "</select></label>";
+    return '<fieldset class="implant-box ' + cls + '" id="' + id + '"><legend>İmplant</legend><div class="implant-grid">' + IMPLANT_FIELDS.map(sel).join("") +
+      '<label>Marka<input data-imp="brand" maxlength="60" list="' + id + '-brands" autocomplete="off" placeholder="Örn. Straumann" value="' + escA(v.brand) + '"><datalist id="' + id + '-brands">' +
+      IMPLANT_BRANDS.map((b) => '<option value="' + b + '">').join("") + "</datalist></label>" +
+      '<label>İmplant sayısı<input data-imp="count" type="number" min="1" max="12" inputmode="numeric" value="' + escA(v.count) + '"></label></div></fieldset>';
+  }
+  /** Formdaki implant satırını okur; boşsa null */
+  function readImplant(root) {
+    const out = {};
+    for (const el of root?.querySelectorAll("[data-imp]") || []) {
+      const val = String(el.value || "").trim();
+      if (!val || (el.dataset.imp === "barMaterial" && el.closest("[hidden]"))) continue;
+      out[el.dataset.imp] = el.dataset.imp === "count" ? Math.min(12, Math.max(1, Number(val) || 0)) || undefined : val;
+    }
+    for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+    return Object.keys(out).length ? out : null;
+  }
+  /** "Barlı · Titanyum · Klips · Vidalı · Straumann · 4 implant" */
+  function implantSummary(imp) {
+    if (!imp) return "";
+    if (typeof imp === "string") return imp;
+    return [imp.bar, imp.bar !== "Barsız" && imp.barMaterial ? imp.barMaterial + (imp.bar ? "" : " bar") : "", imp.retention, imp.connection, imp.brand, imp.count ? imp.count + " implant" : ""].filter(Boolean).join(" · ");
+  }
+  /** Bar seçimine göre malzeme alanını aç/kapat (her iki formda kullanılır) */
+  document.addEventListener("change", (e) => {
+    if (e.target.dataset?.imp !== "bar") return;
+    const box = e.target.closest(".implant-box");
+    const mat = box?.querySelector('[data-imp-field="barMaterial"]');
+    if (mat) mat.hidden = e.target.value === "Barsız";
+  });
 
   /* --- Oturum anahtarı --- */
   const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } };
@@ -239,7 +284,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, isImplantType, implantFields, readImplant, implantSummary, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
