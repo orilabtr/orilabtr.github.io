@@ -40,6 +40,7 @@ const pages = {
   takvim: ["Teslimat takvimi", "Teslimat takvimi", "Bitim ve prova tarihlerini gün gün görün."],
   arsiv: ["Tamamlanan işler", "Tamamlanan işler", "Teslim edilen protez işlerine ve ayrıntılarına ulaşın."],
   kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar Orilab'ı kullanmayı öğrenin."],
+  teslimat: ["Günlük teslim", "Günlük teslim listesi", "Bugün kuryeyle gidecek işler, kliniğe göre gruplu. Yazdırın, teslim edince işaretleyin."],
   pano: ["Üretim panosu", "Üretim panosu", "Aktif işleri aşama sütunlarında görün, sürükleyip bırakarak ilerletin."],
   hekimler: ["Klinikler", "Klinikler", "Klinikler, hekimleri, iş geçmişi, iskonto ve bakiye bilgileri."],
   cari: ["Cari & tahsilat", "Cari hesap ve tahsilat", "Teslim edilen işlerin tutarını, tahsilatları ve klinik bakiyelerini izleyin."],
@@ -175,6 +176,15 @@ async function refresh(quiet = false) {
   }
   if (quiet && dialog.open) showConnection();
   else render();
+  openPendingJob();
+}
+/* Bildirimden gelen bağlantı (#is-123): veriler gelince işi aç */
+let pendingJobId = 0;
+function openPendingJob() {
+  if (!pendingJobId || !ready || dialog.open) return;
+  const id = pendingJobId;
+  pendingJobId = 0;
+  if (jobs.some((j) => j.id === id)) openJob(id, null);
 }
 
 function showConnection() {
@@ -255,7 +265,7 @@ function renderJobs() {
       (temporaryView && !date ? "Planlanmadı" : displayDate(date)) + '</span>' +
       (otherDate ? '<span class="cell-sub">' + otherDate + '</span>' : '') +
       '</td><td><span class="badge status-' + job.status + '">' + statuses[job.status] +
-      '</span></td><td><button class="open-job" type="button" data-job="' + job.id + '" aria-label="' + escapeHtml(jobTitle(job)) +
+      '</span></td><td class="row-actions">' + (typeof waButton === "function" ? waButton(job) : "") + '<button class="open-job" type="button" data-job="' + job.id + '" aria-label="' + escapeHtml(jobTitle(job)) +
       ' ayrıntısını aç">' + icon("chevron") + '</button></td></tr>';
   }).join("");
   const empty = $("#table-empty");
@@ -387,6 +397,8 @@ function render() {
 }
 
 function updatePage() {
+  const deep = /^is-(\d+)$/.exec(location.hash.slice(1));
+  if (deep) { pendingJobId = Number(deep[1]); history.replaceState(null, "", location.pathname + location.search); setTimeout(openPendingJob, 0); }
   const hash = location.hash.slice(1);
   const knownPage = Object.hasOwn(pages, hash);
   if (hash && !knownPage) history.replaceState(null, "", location.pathname + location.search);

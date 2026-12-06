@@ -7,26 +7,33 @@
   <meta name="description" content="Orilab ile diş protez işlerini, provaları ve teslimatları takip edin.">
   <title>Orilab — İş Takibi</title>
   <meta name="protez-api-origin" content="https://protez-is-takibi-7k4m.formalibex256.chatgpt.site">
-  <link rel="icon" href="./icon.svg?v=orilab-62" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-62">
-  <link rel="stylesheet" href="./theme.css?v=orilab-62">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Orilab">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="./icon.svg?v=orilab-63" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-63">
+  <link rel="stylesheet" href="./theme.css?v=orilab-63">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script src="./platform.js?v=orilab-62" defer></script>
-  <script src="./files.js?v=orilab-62" defer></script>
-  <script src="./features.js?v=orilab-62" defer></script>
-  <script src="./app.js?v=orilab-62" defer></script>
+  <script src="./platform.js?v=orilab-63" defer></script>
+  <script src="./files.js?v=orilab-63" defer></script>
+  <script src="./features.js?v=orilab-63" defer></script>
+  <script src="./app.js?v=orilab-63" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar" aria-label="Ana menü">
       <a class="brand" href="#panom">
-        <img class="brand-mark" src="./icon.svg?v=orilab-62" width="42" height="42" alt="">
+        <img class="brand-mark" src="./icon.svg?v=orilab-63" width="42" height="42" alt="">
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
         <span class="nav-group">Üretim</span>
         <a href="#panom" data-page="panom"><span data-icon="grid"></span>Genel bakış</a>
         <a href="#isler" data-page="isler"><span data-icon="clipboard"></span>İş takibi</a>
+        <a href="#teslimat" data-page="teslimat"><span data-fx="truck"></span>Günlük teslim</a>
         <a href="#pano" data-page="pano"><span data-fx="kanban"></span>Üretim panosu</a>
         <a href="#geciprova" data-page="geciprova"><span data-icon="clock"></span>Geçici provalar</a>
         <a href="#takvim" data-page="takvim"><span data-icon="calendar"></span>Teslimat takvimi</a>
@@ -224,6 +231,7 @@
             </div>
           </section>
           <section class="jf-section" id="job-files"></section>
+          <details class="jf-section job-audit" id="job-audit" hidden></details>
           <p id="price-preview" class="price-preview jf-price" aria-live="polite"></p>
           <div class="job-tools" id="job-tools" hidden>
             <button type="button" class="secondary" id="job-print"><span data-fx="printer"></span>İş emri yazdır</button>

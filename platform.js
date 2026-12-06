@@ -307,7 +307,95 @@ const Platform = (() => {
     const t = getToken();
     clearToken();
     state = null;
-    if (t) fetch(API + "/api/logout", { method: "POST", headers: { Authorization: "Bearer " + t } }).catch(() => {});
+    const pushEndpoint = localStorage.getItem(PUSH_KEY) || "";
+    localStorage.removeItem(PUSH_KEY);
+    if (t) fetch(API + "/api/logout", { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ pushEndpoint }) }).catch(() => {});
+  }
+
+  /* --- Telefona kurulum (PWA) ve anlık bildirim --- */
+  const PUSH_KEY = "orilab-push-endpoint";
+  const swReady = ("serviceWorker" in navigator && (location.protocol === "https:" || LOCAL))
+    ? navigator.serviceWorker.register("./sw.js").catch(() => null) : Promise.resolve(null);
+  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  /** "acik" | "kapali" | "engelli" | "desteklenmiyor" | "kurulum" (iPhone'da önce ana ekrana eklenmeli) */
+  async function pushStatus() {
+    if (!pushSupported()) return isIos() && !isStandalone() ? "kurulum" : "desteklenmiyor";
+    if (Notification.permission === "denied") return "engelli";
+    const reg = await swReady;
+    const sub = reg && await reg.pushManager.getSubscription().catch(() => null);
+    return sub && localStorage.getItem(PUSH_KEY) === sub.endpoint ? "acik" : "kapali";
+  }
+  async function enablePush() {
+    if (!pushSupported()) throw new Error(isIos() ? "iPhone’da bildirim için önce Paylaş → Ana Ekrana Ekle ile Orilab’ı kurun, sonra uygulamadan açın." : "Bu tarayıcı anlık bildirimi desteklemiyor.");
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error("Bildirim izni verilmedi. Tarayıcı ayarlarından bu siteye bildirim izni verebilirsiniz.");
+    const reg = await swReady;
+    if (!reg) throw new Error("Uygulama hizmeti başlatılamadı. Sayfayı yenileyip tekrar deneyin.");
+    await navigator.serviceWorker.ready;
+    const { key } = await call("pushKey", {});
+    if (!key) throw new Error("Anlık bildirim sunucuda henüz açık değil.");
+    const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((key.length + 3) % 4)), (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    // Sunucu anahtarı değiştiyse eski aboneliği yenile
+    if (sub && sub.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== raw.join()) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await call("pushSubscribe", sub.toJSON());
+    localStorage.setItem(PUSH_KEY, sub.endpoint);
+    return true;
+  }
+  async function disablePush() {
+    const reg = await swReady;
+    const sub = reg && await reg.pushManager.getSubscription().catch(() => null);
+    if (sub) { await call("pushUnsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    localStorage.removeItem(PUSH_KEY);
+  }
+  const pushTest = () => call("pushTest", {});
+  /** Ayarlar sayfalarındaki "Telefon uygulaması ve bildirimler" kutusu (laboratuvar ve klinik ortak) */
+  let appCardCache = '<p class="small-empty">Yükleniyor…</p>';
+  const appCardHtml = () => appCardCache;
+  async function mountAppCard(el, notify) {
+    if (!el) return;
+    const [push, inst] = [await pushStatus(), installState()];
+    if (!el.isConnected) return;
+    const install = inst === "kurulu" ? '<p class="app-ok">✓ Orilab bu cihazda uygulama olarak kurulu.</p>'
+      : inst === "hazir" ? '<button type="button" class="primary" data-app="install">Telefona / bilgisayara uygulama olarak kur</button>'
+      : inst === "ios" ? '<p class="field-hint"><b>iPhone / iPad:</b> Safari’de alttaki <b>Paylaş</b> düğmesine, sonra <b>Ana Ekrana Ekle</b>’ye dokunun. Orilab ana ekranda uygulama gibi açılır.</p>'
+      : '<p class="field-hint"><b>Android:</b> Chrome menüsü (⋮) → <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b>. <b>Bilgisayar:</b> adres çubuğundaki yükle simgesi.</p>';
+    const pushHtml = push === "acik" ? '<p class="app-ok">✓ Anlık bildirimler bu cihazda açık.</p><div class="side-actions"><button type="button" class="secondary" data-app="test">Deneme bildirimi gönder</button><button type="button" class="text-button danger" data-app="off">Bu cihazda kapat</button></div>'
+      : push === "kapali" ? '<button type="button" class="primary" data-app="on">Bu cihazda anlık bildirimleri aç</button>'
+      : push === "engelli" ? '<p class="field-hint">Bildirim izni bu tarayıcıda engellenmiş. Adres çubuğundaki kilit simgesinden bildirimlere izin verip sayfayı yenileyin.</p>'
+      : push === "kurulum" ? '<p class="field-hint">iPhone’da anlık bildirim için önce Orilab’ı ana ekrana ekleyin ve oradan açın; sonra bu düğme görünür.</p>'
+      : '<p class="field-hint">Bu tarayıcı anlık bildirimi desteklemiyor.</p>';
+    el.innerHTML = appCardCache = '<div class="app-card-row"><h3>Uygulama olarak kur</h3>' + install + '</div><div class="app-card-row"><h3>Anlık bildirim</h3><p class="field-hint">Uygulama kapalıyken bile yeni iş, prova ve teslim haberleri telefonunuza bildirim olarak gelir.</p>' + pushHtml + "</div>";
+    el.onclick = async (e) => {
+      const b = e.target.closest("[data-app]");
+      if (!b || b.disabled) return;
+      b.disabled = true;
+      try {
+        const act = b.dataset.app;
+        if (act === "install") await install();
+        if (act === "on") { await enablePush(); notify?.("Anlık bildirimler açıldı."); await pushTest().catch(() => {}); }
+        if (act === "off") { await disablePush(); notify?.("Bu cihazda bildirimler kapatıldı."); }
+        if (act === "test") { await pushTest(); notify?.("Deneme bildirimi gönderildi."); }
+      } catch (err) { notify?.(err.message); }
+      b.disabled = false;
+      mountAppCard(el, notify);
+    };
+  }
+  // Ana ekrana ekle (Android/Chrome): tarayıcının kurulum isteğini sakla, düğmeyle göster
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; emit(); });
+  window.addEventListener("appinstalled", () => { installPrompt = null; emit(); });
+  /** "hazir" (tek tıkla kurulur) | "ios" (Paylaş → Ana Ekrana Ekle) | "kurulu" | "" */
+  const installState = () => isStandalone() ? "kurulu" : installPrompt ? "hazir" : isIos() ? "ios" : "";
+  async function install() {
+    if (!installPrompt) return false;
+    installPrompt.prompt();
+    const r = await installPrompt.userChoice.catch(() => null);
+    installPrompt = null; emit();
+    return r?.outcome === "accepted";
   }
 
   /* --- Okuma (önbellekten) --- */
@@ -363,7 +451,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

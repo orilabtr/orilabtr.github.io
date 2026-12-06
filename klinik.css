@@ -122,3 +122,7 @@
 }
 @media (max-width: 420px) { .nj-row { grid-template-columns: minmax(0, 1fr); } .clinic-chart .tooth { width: 26px; } }
 .clinic-dialog .thread-form { flex-direction: row; max-height: none; }
+
+/* Aynı işi tekrar gönder */
+.repeat-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+.repeat-line small { color: var(--muted, #6b6f80); font-size: 12px; }

@@ -48,7 +48,7 @@ function token() {
 const parse = (row) => (row ? { ...JSON.parse(row.data), id: row.id } : null);
 
 class Store {
-  constructor(db) { this.db = db; this.pending = []; }
+  constructor(db) { this.db = db; this.pending = []; this.pushQueue = []; this.pushReady = []; }
   async orgs() { return (await this.db.prepare("SELECT id, data FROM orgs").all()).results.map(parse); }
   async org(id) { return parse(await this.db.prepare("SELECT id, data FROM orgs WHERE id = ?").bind(id).first()); }
   async labOrg() { return parse(await this.db.prepare("SELECT id, data FROM orgs WHERE type = 'lab' LIMIT 1").first()); }
@@ -78,6 +78,7 @@ class Store {
   deleteUser(id) {
     this.pending.push(this.db.prepare("DELETE FROM users WHERE id = ?").bind(id));
     this.pending.push(this.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(id));
+    this.pending.push(this.db.prepare("DELETE FROM push_subs WHERE userId = ?").bind(id));
   }
   /** Yeni işi hemen ekler (kimlik numarası gerekir). */
   async insertJob(j) {
@@ -107,6 +108,7 @@ class Store {
     this.pending.push(this.db.prepare("DELETE FROM notifications WHERE jobId = ?").bind(id));
   }
   notify(orgId, jobId, message) {
+    this.pushQueue.push({ orgId, jobId: jobId ?? null, text: message });
     this.pending.push(this.db.prepare("INSERT INTO notifications (id, orgId, jobId, text, at, read) VALUES (?, ?, ?, ?, ?, 0)").bind(uid(), orgId, jobId ?? null, message, now()));
     this.pending.push(this.db.prepare("DELETE FROM notifications WHERE orgId = ? AND id NOT IN (SELECT id FROM notifications WHERE orgId = ? ORDER BY at DESC LIMIT 400)").bind(orgId, orgId));
   }
@@ -119,6 +121,9 @@ class Store {
     this.pending.push(this.db.prepare("UPDATE meta SET value = value + 1 WHERE key = 'revision'"));
     await this.db.batch(this.pending);
     this.pending = [];
+    // Yalnızca kaydedilen bildirimler telefona gider
+    this.pushReady.push(...this.pushQueue);
+    this.pushQueue = [];
   }
 }
 
@@ -210,6 +215,7 @@ async function uploadFile(request, env, store, me, url) {
   const expected = j.version;
   j.files = [...files, file];
   j.updatedAt = now(); j.version++;
+  audit(j, me, "Dosya eklendi: " + name);
   if (!(await store.updateJob(j, expected))) { await storeDelete(env, key); throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409); }
   if (me.user.role === "lab") { if (j.clinicOrgId) store.notify(j.clinicOrgId, j.id, "Laboratuvar dosya ekledi: " + name + " · " + (j.patientCode || "")); }
   else store.notify(j.labId, j.id, j.clinic + " dosya ekledi: " + name + " · " + (j.patientCode || ""));
@@ -286,7 +292,7 @@ function cleanJobInput(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new ApiError("İş kaydını kontrol edin.");
   const out = {};
   for (const [k, v] of Object.entries(data)) {
-    if (["id", "labId", "clinicOrgId", "history", "version", "legacyKey", "source", "createdAt", "updatedAt", "submissionKey"].includes(k)) continue;
+    if (["id", "labId", "clinicOrgId", "history", "audit", "version", "legacyKey", "source", "createdAt", "updatedAt", "submissionKey"].includes(k)) continue;
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
     if (v === null || typeof v === "boolean") out[k] = v;
     else if (typeof v === "number") out[k] = Number.isFinite(v) ? v : null;
@@ -298,6 +304,75 @@ function cleanJobInput(data) {
   for (const k of ["received", "due", "trial"]) if (out[k] && !/^\d{4}-\d{2}-\d{2}$/.test(out[k])) out[k] = "";
   if (out.units != null && out.units !== "") { const n = Number(out.units); out.units = Number.isSafeInteger(n) && n > 0 ? n : null; }
   return out;
+}
+
+
+/* ---------- Anlık bildirim (Web Push, RFC 8291 + VAPID) ---------- */
+const b64u = {
+  enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  dec: (str) => { const s = String(str).replace(/-/g, "+").replace(/_/g, "/"); const bin = atob(s + "===".slice((s.length + 3) % 4)); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); }
+};
+const concat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+const utf8 = (s) => new TextEncoder().encode(s);
+async function hkdf(salt, ikm, info, len) {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, len * 8));
+}
+async function encryptPush(sub, payload) {
+  const uaPublic = b64u.dec(sub.p256dh), authSecret = b64u.dec(sub.auth);
+  const local = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", local.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, local.privateKey, 256));
+  const ikm = await hkdf(authSecret, shared, concat(utf8("WebPush: info\0"), uaPublic, asPublic), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, utf8("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(salt, ikm, utf8("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, concat(utf8(payload), new Uint8Array([2]))));
+  const header = new Uint8Array(21); header.set(salt, 0); new DataView(header.buffer).setUint32(16, 4096); header[20] = 65;
+  return concat(header, asPublic, cipher);
+}
+let vapidKeyCache = null;
+async function vapidAuth(env, endpoint) {
+  const pub = b64u.dec(env.VAPID_PUBLIC);
+  if (!vapidKeyCache) vapidKeyCache = await crypto.subtle.importKey("jwk",
+    { kty: "EC", crv: "P-256", d: env.VAPID_PRIVATE, x: b64u.enc(pub.slice(1, 33)), y: b64u.enc(pub.slice(33, 65)), ext: true },
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64u.enc(utf8(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const body = b64u.enc(utf8(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://orilabtr.github.io" })));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, vapidKeyCache, utf8(head + "." + body));
+  return "vapid t=" + head + "." + body + "." + b64u.enc(sig) + ", k=" + env.VAPID_PUBLIC;
+}
+const pushEnabled = (env) => !!(env.VAPID_PUBLIC && env.VAPID_PRIVATE);
+async function sendPushes(env, items) {
+  if (!pushEnabled(env) || !items.length) return;
+  const byOrg = new Map();
+  for (const it of items) { if (!byOrg.has(it.orgId)) byOrg.set(it.orgId, []); byOrg.get(it.orgId).push(it); }
+  const jobs = [];
+  for (const [orgId, list] of byOrg) {
+    const org = parse(await env.DB.prepare("SELECT id, data FROM orgs WHERE id = ?").bind(orgId).first());
+    if (!org) continue;
+    const subs = (await env.DB.prepare("SELECT p.endpoint, p.p256dh, p.auth FROM push_subs p JOIN users u ON u.id = p.userId WHERE p.orgId = ? AND coalesce(json_extract(u.data, '$.active'), 1) != 0")
+      .bind(orgId).all()).results;
+    if (!subs.length) continue;
+    const page = org.type === "lab" ? "index.html" : "klinik.html";
+    const last = list[list.length - 1];
+    const msg = list.length > 1
+      ? { title: "Orilab · " + list.length + " yeni bildirim", body: list.map((x) => x.text).join("\n").slice(0, 600), url: "./" + page }
+      : { title: "Orilab", body: last.text.slice(0, 600), url: "./" + page + (last.jobId ? "#is-" + last.jobId : ""), tag: last.jobId ? "is-" + last.jobId : undefined };
+    const payload = JSON.stringify(msg);
+    for (const sub of subs) jobs.push((async () => {
+      try {
+        const res = await fetch(sub.endpoint, { method: "POST", headers: {
+          Authorization: await vapidAuth(env, sub.endpoint), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high"
+        }, body: await encryptPush(sub, payload) });
+        if (res.status === 404 || res.status === 410) await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ?").bind(sub.endpoint).run();
+        else if (!res.ok) console.error("push failed", res.status, (await res.text()).slice(0, 200));
+      } catch (e) { console.error("push error", e?.message); }
+    })());
+  }
+  await Promise.all(jobs);
 }
 
 /* ---------- Oturum ---------- */
@@ -323,6 +398,36 @@ async function openSession(env, userId) {
     env.DB.prepare("INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)").bind(t, userId, new Date(Date.now() + SESSION_DAYS * 864e5).toISOString())
   ]);
   return t;
+}
+
+/* ---------- İşlem geçmişi (kim, neyi, ne zaman değiştirdi) — yalnızca laboratuvar görür ---------- */
+const AUDIT_LABELS = { clinic: "Klinik", doctor: "Hekim", patientCode: "Hasta", type: "İş türü", received: "Giriş tarihi", due: "Teslim tarihi", trial: "Prova tarihi",
+  owner: "Teknisyen", assistant: "Asistan", teeth: "Diş / bölge", shade: "Renk", units: "Üye", status: "Aşama", priority: "Öncelik", temporary: "Geçici protez",
+  remake: "RPT", impression: "Ölçü", material: "Malzeme", implant: "İmplant", price: "Fiyat", priceNote: "Fiyat notu", deliveryNote: "Teslim notu", invoiceNo: "Fatura no", paid: "Ödeme",
+  notes: "Üretim notu", doctorNotes: "Hekim notu" };
+const LONG_FIELDS = new Set(["notes", "doctorNotes", "implant", "priceNote", "deliveryNote"]);
+function auditValue(k, v) {
+  if (v == null || v === "") return "—";
+  if (k === "status") return STAGE_LABELS[v] || v;
+  if (k === "priority") return v === "acil" ? "Acil" : "Normal";
+  if (typeof v === "boolean") return v ? "Evet" : "Hayır";
+  if (["received", "due", "trial"].includes(k) && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.slice(8, 10) + "." + v.slice(5, 7) + "." + v.slice(0, 4);
+  return String(v).slice(0, 80);
+}
+const same = (a, b) => (a == null || a === "" || a === false ? "" : JSON.stringify(a)) === (b == null || b === "" || b === false ? "" : JSON.stringify(b));
+/** İşe geçmiş kaydı ekler (son 150 kayıt tutulur). */
+function audit(j, me, text) {
+  if (!text) return;
+  j.audit = [...(j.audit || []), { at: now(), by: me.user.name || me.org.name || "", role: me.user.role, text: String(text).slice(0, 600) }].slice(-150);
+}
+/** Önceki ve yeni hâl arasındaki farkları okunur metne çevirir. */
+function auditDiff(before, after) {
+  const out = [];
+  for (const k of Object.keys(AUDIT_LABELS)) {
+    if (same(before[k], after[k])) continue;
+    out.push(LONG_FIELDS.has(k) ? AUDIT_LABELS[k] + " güncellendi" : AUDIT_LABELS[k] + ": " + auditValue(k, before[k]) + " → " + auditValue(k, after[k]));
+  }
+  return out.join(" · ");
 }
 
 /* ---------- Kullanıcıya göre görünüm ---------- */
@@ -457,10 +562,29 @@ const actions = {
     const expected = j.version;
     j.files = j.files.filter((x) => x.key !== a.key);
     j.updatedAt = now(); j.version++;
+    audit(j, me, "Dosya silindi: " + (f.name || ""));
     if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
     await store.commit();
     if (env.FILESDB && ownKey(j, a.key)) await storeDelete(env, a.key);
     return true;
+  },
+  /** Anlık bildirim: genel anahtar, abone ol / çık */
+  async pushKey(store, me, a, env) { return { key: pushEnabled(env) ? env.VAPID_PUBLIC : "" }; },
+  async pushSubscribe(store, me, a, env) {
+    if (!pushEnabled(env)) throw new ApiError("Anlık bildirim sunucuda henüz açık değil.");
+    const endpoint = text(a.endpoint, 1000), p256dh = text(a.keys?.p256dh, 200), auth = text(a.keys?.auth, 100);
+    if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) throw new ApiError("Bildirim aboneliği geçersiz.");
+    await store.db.prepare("INSERT INTO push_subs (endpoint, userId, orgId, p256dh, auth, createdAt) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET userId = excluded.userId, orgId = excluded.orgId, p256dh = excluded.p256dh, auth = excluded.auth")
+      .bind(endpoint, me.user.id, me.org.id, p256dh, auth, now()).run();
+    return { ok: true };
+  },
+  async pushUnsubscribe(store, me, a) {
+    await store.db.prepare("DELETE FROM push_subs WHERE endpoint = ? AND userId = ?").bind(text(a.endpoint, 1000), me.user.id).run();
+    return { ok: true };
+  },
+  async pushTest(store, me) {
+    store.pushReady.push({ orgId: me.org.id, jobId: null, text: "Bildirimler açık. Yeni iş ve durum değişikliklerinde bu cihaza haber verilecek." });
+    return { ok: true };
   },
   async backups(store, me, a, env) {
     requireLab(me);
@@ -525,6 +649,7 @@ const actions = {
     const status = data.status || "kabul";
     const sub = /^[\w-]{6,80}$/.test(String(a.data?.submissionKey || "")) ? "sub-" + a.data.submissionKey : null;
     const j = { ...data, status, labId: me.org.id, clinicOrgId: clinic?.id || null, source: "lab", legacyKey: sub, history: [{ status, at: now(), by: "lab" }], createdAt: now(), updatedAt: now(), version: 1 };
+    audit(j, me, "İş kaydı oluşturuldu (" + (STAGE_LABELS[status] || status) + ")");
     if (!(await store.insertJob(j))) {
       // Aynı form iki kez gönderildi: ilk kaydı döndür
       const row = await store.db.prepare("SELECT id, data FROM jobs WHERE legacyKey = ?").bind(sub).first();
@@ -546,7 +671,9 @@ const actions = {
     const prev = j.status;
     const prevClinic = j.clinic;
     const expected = j.version;
+    const before = { ...j };
     Object.assign(j, data, { updatedAt: now(), version: j.version + 1 });
+    audit(j, me, auditDiff(before, j));
     if (prev !== j.status) j.history = [...(j.history || []), { status: j.status, at: now(), by: "lab" }].slice(-80);
     if (!j.clinicOrgId || (data.clinic !== undefined && lower(data.clinic) !== lower(prevClinic))) {
       const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(j.clinic));
@@ -580,6 +707,7 @@ const actions = {
     if (input.remake === true) data.remake = true; // hekim RPT işaretledi
     const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
       received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
+    audit(j, me, "Klinik portaldan iş gönderdi" + (j.remake ? " (RPT)" : ""));
     await store.insertJob(j);
     // Yeni hekim adı kliniğin hekim listesine eklenir
     if (j.doctor) {
@@ -631,6 +759,7 @@ const actions = {
       const r = { ...copy, labId: j.labId, clinicOrgId: j.clinicOrgId, clinic: j.clinic, source: "clinic", status: "talep", remake: true, remakeOf: j.id,
         remakeReason: note, priority: a.urgent ? "acil" : "", owner: "", assistant: "", notes: "", doctorNotes: "[" + stamp + " · " + (userName || "Klinik") + "] Yeniden yapım (#" + j.id + "): " + note,
         received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: userName }], createdAt: now(), updatedAt: now(), version: 1 };
+      audit(r, me, "Klinik RPT istedi (önceki iş #" + j.id + "): " + note);
       await store.insertJob(r);
       store.notify(j.labId, r.id, (r.priority === "acil" ? "ACİL · " : "") + j.clinic + " yeniden yapım istedi (#" + j.id + "): " + (j.patientCode || "") + " · " + (j.type || "") + " — " + note);
       await store.commit();
@@ -647,6 +776,7 @@ const actions = {
     } else throw new ApiError("Bilinmeyen işlem.");
     j.updatedAt = now();
     j.version++;
+    audit(j, me, "Klinik " + message + (note ? ": " + note : ""));
     if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
     store.notify(j.labId, j.id, j.clinic + " " + message + ": " + (j.patientCode || "") + " · " + (j.type || "") + (note ? " — " + note : ""));
     await store.commit();
@@ -675,8 +805,12 @@ async function readBody(request) {
 // Hatalı girişte ceza/kilit yok; yalnızca kaba deneme saldırılarını yavaşlatan kısa bir bekleme var.
 const failDelay = () => new Promise((r) => setTimeout(r, 700));
 
-async function handle(request, env, path) {
+async function handle(request, env, path, ctx) {
   const store = new Store(env.DB);
+  try { return await route(request, env, path, store); }
+  finally { if (store.pushReady.length && ctx) ctx.waitUntil(sendPushes(env, store.pushReady).catch((e) => console.error("push batch failed", e?.message))); }
+}
+async function route(request, env, path, store) {
   const method = request.method;
 
   if (path === "/api/status" && method === "GET") {
@@ -733,6 +867,8 @@ async function handle(request, env, path) {
 
   if (path === "/api/logout" && method === "POST") {
     await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(me.token).run();
+    const a = await readBody(request).catch(() => ({}));
+    if (a.pushEndpoint) await env.DB.prepare("DELETE FROM push_subs WHERE endpoint = ? AND userId = ?").bind(text(a.pushEndpoint, 1000), me.user.id).run();
     return { ok: true };
   }
   if (path === "/api/state" && method === "GET") {
@@ -761,7 +897,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(dailyBackup(env).catch((e) => console.error("backup failed", e?.message)));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     const origin = allowedOrigin(request, env);
     if (request.method === "OPTIONS") {
@@ -775,7 +911,7 @@ export default {
     // Tarayıcıdan gelen yazma isteklerinde yalnızca izinli siteler
     if (request.method === "POST" && request.headers.get("Origin") && !origin) return respond({ error: "Bu siteden erişime izin verilmiyor." }, 403, "");
     try {
-      const out = await handle(request, env, pathname);
+      const out = await handle(request, env, pathname, ctx);
       if (out instanceof Response) {
         if (origin) { out.headers.set("Access-Control-Allow-Origin", origin); out.headers.set("Access-Control-Expose-Headers", "Content-Disposition"); out.headers.set("Vary", "Origin"); }
         return out;

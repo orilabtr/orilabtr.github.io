@@ -6,7 +6,7 @@
 
 /* Platform modu: hesaplar ve işler Platform katmanından gelir (eski sunucuya bağlanılmaz). */
 const DEMO = true;
-const featurePages = new Set(["pano", "hekimler", "cari", "fiyatlar", "raporlar", "ayarlar", "hesaplar"]);
+const featurePages = new Set(["teslimat", "pano", "hekimler", "cari", "fiyatlar", "raporlar", "ayarlar", "hesaplar"]);
 const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
 const fmtMoney = (value) => value == null || Number.isNaN(value) ? "—" : money.format(value);
 const clinicKey = (name) => String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
@@ -19,6 +19,7 @@ const fxIcons = {
   chart: '<path d="M4 20V4m0 16h16"/><path d="M8 16v-5m4 5V8m4 8v-3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   printer: '<path d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+  truck: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   message: '<path d="M4 20l1.4-4A8 8 0 1 1 8 18.6L4 20Z"/><path d="M9 10h6m-6 3h4"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
   trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -366,7 +367,7 @@ function renderFeature(page) {
   const active = document.activeElement;
   if (root.contains(active) && active.matches("input, select, textarea")) return;
   syncClinicDatalist();
-  const renderers = { pano: renderBoard, hekimler: renderClinics, cari: renderLedgerPage, fiyatlar: renderPrices, raporlar: renderReports, ayarlar: renderSettings, hesaplar: renderAccounts };
+  const renderers = { teslimat: renderDelivery, pano: renderBoard, hekimler: renderClinics, cari: renderLedgerPage, fiyatlar: renderPrices, raporlar: renderReports, ayarlar: renderSettings, hesaplar: renderAccounts };
   root.innerHTML = renderers[page]();
   if (page === "pano") bindBoard();
 }
@@ -422,7 +423,7 @@ function boardCard(job) {
     '<footer><span class="board-date' + (late ? " date-late" : "") + '">' + (job.due ? (late ? "Gecikti · " : "Bitim · ") + displayDate(job.due) : "Tarih yok") + "</span>" +
     (job.status !== boardColumns.find((column) => column.match.includes(job.status))?.key ? '<span class="badge status-' + job.status + '">' + statuses[job.status] + "</span>" : "") +
     (job.owner ? '<span class="avatar" title="Teknisyen: ' + escapeHtml(job.owner) + '">' + escapeHtml(job.owner.slice(0, 2).toLocaleUpperCase("tr-TR")) + "</span>" : "") +
-    (amount != null ? '<span class="board-amount">' + fmtMoney(amount) + "</span>" : "") +
+    (amount != null ? '<span class="board-amount">' + fmtMoney(amount) + "</span>" : "") + waButton(job) +
     (next ? '<button type="button" class="board-next" data-advance="' + job.id + '" title="' + statuses[next] + ' aşamasına geçir" aria-label="' + escapeHtml(jobTitle(job)) + ": " + statuses[next] + ' aşamasına geçir">' + svg("arrow") + "</button>" : "") +
     "</footer></article>";
 }
@@ -770,6 +771,7 @@ async function loadBackups() {
 document.addEventListener("click", async (e) => {
   const dl = e.target.closest("[data-backup-dl]");
   if (dl) { dl.disabled = true; try { await Platform.downloadBackup(dl.dataset.backupDl); } catch (err) { notify(err.message); } dl.disabled = false; return; }
+  if (e.target.closest("#logo-remove")) { delete S().settings.logo; if (localStore.save()) notify("Logo kaldırıldı."); renderFeature("ayarlar"); return; }
   if (e.target.closest("#backup-now")) {
     const btn = e.target.closest("#backup-now"); btn.disabled = true;
     try { const r = await Platform.backupNow(); notify("Yedek alındı: " + r.jobs + " iş."); loadBackups(); } catch (err) { notify(err.message); }
@@ -777,7 +779,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 function renderSettings() {
-  setTimeout(loadBackups, 0);
+  setTimeout(() => { loadBackups(); Platform.mountAppCard($("#app-card"), notify); }, 0);
   const s = S().settings;
   const counts = { payments: S().payments.length, clinics: Object.keys(S().clinics).length, prices: Object.keys(S().prices).length };
   return '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
@@ -785,9 +787,13 @@ function renderSettings() {
     '<label>Telefon<input name="labPhone" maxlength="30" value="' + escapeHtml(s.labPhone) + '"></label></div>' +
     '<label>Adres<textarea name="labAddress" rows="2" maxlength="300">' + escapeHtml(s.labAddress) + "</textarea></label>" +
     '<label>Vergi dairesi / No<input name="labTax" maxlength="80" value="' + escapeHtml(s.labTax) + '"></label>' +
+    '<div class="logo-field"><span class="logo-label">Logo <small>(iş emri, irsaliye ve ekstrede görünür)</small></span><div class="logo-row"><div class="logo-preview">' + (s.logo ? '<img src="' + escapeHtml(s.logo) + '" alt="Laboratuvar logosu">' : "<span>Logo yok</span>") + "</div>" +
+    '<label class="secondary file-button">' + fxSvg("upload") + (s.logo ? "Logoyu değiştir" : "Logo yükle") + '<input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>' +
+    (s.logo ? '<button type="button" class="text-button danger" id="logo-remove">Kaldır</button>' : "") + "</div></div>" +
     '<label>WhatsApp mesaj şablonu<textarea name="waTemplate" rows="3" maxlength="400" placeholder="Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}. Teslim: {teslim}. {lab}">' + escapeHtml(s.waTemplate) + "</textarea>" +
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; yeni iş ve klinik hareketleri anında bildirim olarak gelsin.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Otomatik sunucu yedekleri</h2><p>Tüm veriler sunucuda saklanır ve her gece 03:00’te otomatik yedeklenir. Son 30 günün yedeği tutulur.</p></div></div>' +
     '<div class="pad form-stack"><ul class="plain-list backup-list" id="backup-list"><li class="small-empty">Yükleniyor…</li></ul>' +
     (labSession?.user?.admin ? '<div class="side-actions"><button type="button" class="secondary" id="backup-now">' + svg("download") + "Şimdi yedekle</button></div>" : '<p class="field-hint">Yedekleri yönetici hesabı indirebilir.</p>') + "</div></section>" +
@@ -914,10 +920,30 @@ function updatePricePreview() {
     preview.hidden = true;
   }
 }
+/* İşlem geçmişi: kim, neyi, ne zaman değiştirdi (yalnızca laboratuvar görür) */
+const auditTime = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+function renderJobAudit(job) {
+  const box = $("#job-audit");
+  if (!box) return;
+  const wasOpen = box.open && box.dataset.job === String(job?.id);
+  let rows = (job?.audit || []).map((a) => ({ at: a.at, who: a.by + (a.role === "clinic" ? " (klinik)" : ""), text: a.text }));
+  // Eski kayıtlarda yalnızca aşama geçmişi vardır
+  if (job && !rows.length) rows = (job.history || []).map((h) => ({ at: h.at, who: h.name || (h.by === "clinic" ? "Klinik" : "Laboratuvar"), text: "Aşama: " + (statuses[h.status] || h.status) }));
+  box.hidden = !job || !rows.length;
+  if (box.hidden) { box.innerHTML = ""; return; }
+  box.dataset.job = String(job.id);
+  box.innerHTML = "<summary><h3>İşlem geçmişi</h3><span>" + rows.length + " kayıt</span></summary>" +
+    '<ol class="audit-list">' + rows.slice().reverse().map((r) => {
+      const d = new Date(r.at);
+      return "<li><time>" + (isNaN(d) ? "" : auditTime.format(d)) + "</time><b>" + escapeHtml(r.who || "—") + "</b><span>" + escapeHtml(r.text) + "</span></li>";
+    }).join("") + "</ol>";
+  box.open = wasOpen;
+}
 /* İş formundaki dosyalar: kayıtlı işte liste, yeni işte kaydedince yüklenecek seçim */
 function renderJobFiles(jobId) {
   const box = $("#job-files");
   const job = jobId != null ? Platform.job(jobId) : null;
+  renderJobAudit(job);
   if (job) { box.innerHTML = Files.panel(job, { title: '<span class="jf-num">4</span>Dosyalar' }); Files.hydrate(box); return; }
   box.innerHTML = '<div class="files-head"><h3><span class="jf-num">4</span>Dosyalar</h3>' + Files.picker('id="jf-new-files"') + '</div><p class="files-empty" id="jf-new-info">Tarama, fotoğraf veya PDF seçin; iş kaydedilince yüklenir.</p>';
 }
@@ -936,10 +962,12 @@ function fillTemplate(job) {
     .replaceAll("{teslim_satir}", job.due && job.status !== "teslim" ? " Planlanan teslim: " + displayDate(job.due) + "." : "").replaceAll("{lab}", S().settings.labName || "");
 }
 function shareJobWhatsApp(job) {
-  const card = S().clinics[clinicKey(job.clinic)];
+  const phone = clinicPhone(job.clinic);
   const text = fillTemplate(job);
-  window.open(card?.phone ? waLink(card.phone, text) : "https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  window.open(phone ? waLink(phone, text) : "https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
 }
+/** İş satırı / pano kartındaki hızlı "WhatsApp ile durum bildir" düğmesi */
+const waButton = (job) => '<button type="button" class="wa-job" data-wa-job="' + job.id + '" title="Kliniğe WhatsApp ile durum bildir" aria-label="' + escapeHtml(jobTitle(job)) + ': kliniğe WhatsApp ile durum bildir">' + fxSvg("message") + "</button>";
 
 /* ---------- Yazdırma ---------- */
 function printHtml(html) {
@@ -951,10 +979,33 @@ function printHtml(html) {
   window.addEventListener("afterprint", done);
   setTimeout(() => window.print(), 50);
 }
+/** Logoyu küçültüp ayarlara kaydeder (belgelerde kullanılır; sunucuda saklanır). */
+function setLogo(file) {
+  if (!/^image\//.test(file.type)) return notify("Lütfen bir resim dosyası seçin.");
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const scale = Math.min(1, 480 / (img.naturalWidth || 480), 200 / (img.naturalHeight || 200));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round((img.naturalWidth || 480) * scale));
+    c.height = Math.max(1, Math.round((img.naturalHeight || 200) * scale));
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0, c.width, c.height);
+    let data = c.toDataURL("image/png");
+    if (data.length > 90000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); data = c.toDataURL("image/jpeg", 0.85); }
+    S().settings.logo = data;
+    if (localStore.save()) notify("Logo kaydedildi. Belgelerin üst kısmında görünecek.");
+    renderFeature("ayarlar");
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); notify("Resim okunamadı. PNG veya JPG deneyin."); };
+  img.src = url;
+}
 function printHeader(title) {
   const s = S().settings;
-  return '<header class="p-head"><div><h1>' + escapeHtml(s.labName || "Orilab") + "</h1><p>" + escapeHtml([s.labAddress, s.labPhone, s.labTax].filter(Boolean).join(" · ")) +
-    '</p></div><div class="p-title"><h2>' + title + "</h2><p>" + longDate.format(asDate(today)) + "</p></div></header>";
+  const logo = /^data:image\//.test(s.logo || "") ? '<img class="p-logo" src="' + s.logo + '" alt="">' : "";
+  return '<header class="p-head"><div class="p-brand">' + logo + '<div><h1>' + escapeHtml(s.labName || "Orilab") + "</h1><p>" + escapeHtml([s.labAddress, s.labPhone, s.labTax].filter(Boolean).join(" · ")) +
+    '</p></div></div><div class="p-title"><h2>' + title + "</h2><p>" + longDate.format(asDate(today)) + "</p></div></header>";
 }
 function printJob(job) {
   const teeth = parseTeeth(job.teeth);
@@ -970,6 +1021,99 @@ function printJob(job) {
     (job.notes ? "<h3>Üretim notları</h3><p class=\"p-notes\">" + escapeHtml(job.notes) + "</p>" : "") +
     '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div>');
 }
+/* ---------- Günlük teslim listesi (kurye) ---------- */
+let deliveryDay = "";
+const shiftDay = (d, n) => new Date(asDate(d).getTime() + n * 864e5).toISOString().slice(0, 10);
+/** Klinik telefonu: klinik kartı, yoksa klinik hesabındaki telefon */
+function clinicPhone(name) {
+  const card = S().clinics[clinicKey(name)];
+  if (card?.phone) return card.phone;
+  const org = Platform.clinicsOf(labSession?.org?.id || "").find((o) => clinicKey(o.name) === clinicKey(name));
+  return org?.phone || "";
+}
+/** Seçilen günün kurye listesi: teslime hazırlar, o gün provaya gidecekler ve uyarılar */
+function deliveryGroups(day) {
+  const groups = new Map();
+  const add = (job, kind) => {
+    const k = job.clinic || "Klinik belirtilmemiş";
+    if (!groups.has(k)) groups.set(k, { clinic: k, items: [] });
+    groups.get(k).items.push({ job, kind });
+  };
+  for (const job of jobs) {
+    if (job.status === "teslim") continue;
+    if (job.status === "hazir") add(job, "teslim");
+    else if (job.trial === day) add(job, "prova");
+    else if (job.due && job.due <= day) add(job, job.due < day ? "gecikti" : "yetismedi");
+  }
+  const order = { teslim: 0, prova: 1, yetismedi: 2, gecikti: 3 };
+  return [...groups.values()].map((g) => ({ ...g, items: g.items.sort((a, b) => order[a.kind] - order[b.kind] || a.job.id - b.job.id) }))
+    .sort((a, b) => a.clinic.localeCompare(b.clinic, "tr"));
+}
+const deliveryKind = {
+  teslim: ["Teslime hazır", "dk-ready"],
+  prova: ["Provaya gidecek", "dk-trial"],
+  yetismedi: ["Bugün teslim · henüz hazır değil", "dk-warn"],
+  gecikti: ["Gecikti · henüz hazır değil", "dk-late"]
+};
+function renderDelivery() {
+  if (!deliveryDay) deliveryDay = today;
+  const groups = deliveryGroups(deliveryDay);
+  const count = (k) => groups.reduce((n, g) => n + g.items.filter((i) => i.kind === k).length, 0);
+  const isToday = deliveryDay === today;
+  const head = '<section class="panel feature-card delivery-head"><div class="delivery-bar">' +
+    '<div class="delivery-day"><button type="button" class="secondary icon-only" data-dday="-1" aria-label="Önceki gün">‹</button>' +
+    '<label class="sr-only" for="delivery-date">Gün</label><input type="date" id="delivery-date" value="' + deliveryDay + '">' +
+    '<button type="button" class="secondary icon-only" data-dday="1" aria-label="Sonraki gün">›</button>' +
+    (isToday ? "" : '<button type="button" class="text-button" data-dday="0">Bugün</button>') + "</div>" +
+    '<div class="side-actions"><button type="button" class="secondary" id="delivery-print"' + (groups.length ? "" : " disabled") + ">" + fxSvg("printer") + "Kurye listesini yazdır</button></div></div>" +
+    '<div class="mini-stats delivery-stats"><div><small>Teslime hazır</small><b>' + count("teslim") + '</b></div><div><small>Provaya gidecek</small><b>' + count("prova") + "</b></div>" +
+    '<div class="' + (count("yetismedi") + count("gecikti") ? "dk-alert" : "") + '"><small>Yetişmeyen</small><b>' + (count("yetismedi") + count("gecikti")) + "</b></div><div><small>Klinik</small><b>" + groups.length + "</b></div></div></section>";
+  if (!groups.length) return head + '<section class="panel feature-card"><p class="small-empty pad">' + escapeHtml(longDate.format(asDate(deliveryDay))) + " için teslim veya prova yok.</p></section>";
+  return head + '<div class="delivery-groups">' + groups.map((g) => {
+    const phone = clinicPhone(g.clinic);
+    const ready = g.items.filter((i) => i.kind === "teslim");
+    const waText = "Merhaba " + g.clinic + ", bugün " + [ready.length ? ready.length + " iş teslim" : "", g.items.some((i) => i.kind === "prova") ? g.items.filter((i) => i.kind === "prova").length + " prova" : ""].filter(Boolean).join(" ve ") +
+      " için kuryemiz yola çıkıyor: " + g.items.filter((i) => i.kind === "teslim" || i.kind === "prova").map((i) => jobTitle(i.job)).join(", ") + ". " + (S().settings.labName || "");
+    return '<section class="panel feature-card delivery-group"><div class="panel-head"><div><h2>' + escapeHtml(g.clinic) + "</h2><p>" +
+      escapeHtml([S().clinics[clinicKey(g.clinic)]?.address, phone].filter(Boolean).join(" · ") || "Adres / telefon için klinik kartını doldurun.") + "</p></div>" +
+      (phone && (ready.length || g.items.some((i) => i.kind === "prova")) ? '<a class="secondary" target="_blank" rel="noopener" href="' + waLink(phone, waText) + '">' + fxSvg("message") + "Kurye yolda</a>" : "") + "</div>" +
+      '<ul class="delivery-list">' + g.items.map(({ job, kind }) => '<li class="' + deliveryKind[kind][1] + '">' +
+        (kind === "teslim" ? '<input type="checkbox" class="dl-check" data-dl-job="' + job.id + '" checked aria-label="#' + job.id + ' teslim edilecek">' : '<span class="dl-dot" aria-hidden="true"></span>') +
+        '<button type="button" class="dl-main" data-dl-open="' + job.id + '"><b>#' + job.id + " · " + escapeHtml(jobTitle(job)) + (isRpt(job) ? ' <span class="tag-remake">RPT</span>' : "") + (isUrgent(job) ? ' <span class="tag-urgent">Acil</span>' : "") + "</b><small>" +
+        escapeHtml([job.type, job.units ? job.units + " üye" : "", job.doctor, kind === "prova" ? "Prova" : job.due ? "Teslim " + displayDate(job.due) : ""].filter(Boolean).join(" · ")) + "</small></button>" +
+        '<span class="dl-kind">' + deliveryKind[kind][0] + "</span></li>").join("") + "</ul>" +
+      (ready.length ? '<div class="side-actions pad-x dl-actions"><button type="button" class="primary" data-dl-deliver="' + escapeHtml(g.clinic) + '">' + svg("check") + "Seçilenleri teslim et</button></div>" : "") + "</section>";
+  }).join("") + "</div>";
+}
+function printDeliveryList() {
+  const groups = deliveryGroups(deliveryDay || today).map((g) => ({ ...g, items: g.items.filter((i) => i.kind === "teslim" || i.kind === "prova") })).filter((g) => g.items.length);
+  if (!groups.length) return notify("Bu gün kuryeye verilecek iş yok.");
+  printHtml(printHeader("Kurye Teslim Listesi · " + displayDate(deliveryDay || today)) + groups.map((g, n) => {
+    const phone = clinicPhone(g.clinic);
+    return '<section class="p-courier"><h3>' + (n + 1) + ". " + escapeHtml(g.clinic) + "</h3><p>" + escapeHtml([S().clinics[clinicKey(g.clinic)]?.address, phone].filter(Boolean).join(" · ")) + "</p>" +
+      '<table class="p-table p-list"><thead><tr><th>✓</th><th>İş no</th><th>Hasta / iş</th><th>Hekim</th><th>İş türü</th><th>Gidiş</th></tr></thead><tbody>' +
+      g.items.map(({ job, kind }) => "<tr><td>☐</td><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.units ? " · " + job.units + " üye" : "") +
+        "</td><td>" + (kind === "prova" ? "Prova" : "Teslim") + (isRpt(job) ? " (RPT)" : "") + "</td></tr>").join("") +
+      '</tbody></table><div class="p-sign p-sign-sm"><div>Teslim alan (ad, imza, saat)</div></div></section>';
+  }).join(""));
+}
+async function deliverSelected(clinic, btn) {
+  const ids = [...document.querySelectorAll(".dl-check:checked")].map((el) => Number(el.dataset.dlJob))
+    .filter((id) => (jobs.find((j) => j.id === id)?.clinic || "Klinik belirtilmemiş") === clinic);
+  if (!ids.length) return notify("Teslim edilecek işi seçin.");
+  if (!confirm(clinic + ": " + ids.length + " iş teslim edildi olarak işaretlensin mi?")) return;
+  if (bulkRunning) return;
+  bulkRunning = true;
+  btn.disabled = true;
+  const done = [];
+  try {
+    for (const id of ids) { const job = jobs.find((j) => j.id === id); if (job && job.status === "hazir") { const saved = await quickUpdateJob(job, { status: "teslim" }); if (saved) done.push(saved); } }
+  } finally { bulkRunning = false; btn.disabled = false; }
+  notify(done.length + " iş teslim edildi.");
+  render();
+  if (done.length && confirm("Teslim irsaliyesi yazdırılsın mı?")) printDelivery(done);
+}
+
 /* ---------- Toplu teslim ve teslim irsaliyesi ---------- */
 let bulkRunning = false;
 function openBulkDeliver() {
@@ -1194,7 +1338,12 @@ function initFeatures() {
     if (!el) return;
     if (el.matches("[data-close-link]")) $("#job-dialog").close();
     if (el.matches("[data-advance]")) { event.stopPropagation(); advanceJob(Number(el.dataset.advance)); }
+    if (el.matches("[data-wa-job]")) { event.stopPropagation(); const job = jobs.find((j) => j.id === Number(el.dataset.waJob)); if (job) shareJobWhatsApp(job); }
     if (el.matches("[data-bulk-deliver]")) openBulkDeliver();
+    if (el.matches("[data-dday]")) { const n = Number(el.dataset.dday); deliveryDay = n ? shiftDay(deliveryDay || today, n) : today; renderFeature("teslimat"); }
+    if (el.id === "delivery-print") printDeliveryList();
+    if (el.matches("[data-dl-deliver]")) deliverSelected(el.dataset.dlDeliver, el);
+    if (el.matches("[data-dl-open]")) openJob(Number(el.dataset.dlOpen), el);
     if (el.matches("[data-clinic]")) openClinicDialog(el.dataset.clinic);
     if (el.matches("[data-clinic-new]")) openClinicDialog(null);
     if (el.matches("[data-pay-for]")) openPaymentDialog(el.dataset.payFor);
@@ -1217,6 +1366,8 @@ function initFeatures() {
     if (t.id === "price-clinic") { priceClinic = t.value; t.blur(); renderFeature("fiyatlar"); }
     if (t.id === "report-period") { reportPeriod = t.value; t.blur(); renderFeature("raporlar"); }
     if (t.id === "local-import" && t.files[0]) importLocal(t.files[0]);
+    if (t.id === "logo-file" && t.files[0]) setLogo(t.files[0]);
+    if (t.id === "delivery-date" && /^\d{4}-\d{2}-\d{2}$/.test(t.value)) { deliveryDay = t.value; t.blur(); renderFeature("teslimat"); }
   });
   panel.addEventListener("submit", (event) => {
     if (event.target.id !== "settings-form") return;

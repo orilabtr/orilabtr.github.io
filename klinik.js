@@ -39,6 +39,7 @@
   let listDoctor = "";
   let openId = null;
   const draftTeeth = new Set();
+  let repeatFrom = null; // "Aynı işi tekrar gönder": yeni iş formu bu işin bilgileriyle dolar
 
   const myJobs = () => Platform.jobsOfClinic(orgId).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const labName = (id) => Platform.org(id)?.name || "Laboratuvar";
@@ -156,6 +157,7 @@
   }
 
   function renderAccount() {
+    setTimeout(() => Platform.mountAppCard($("#app-card"), toast), 0);
     const lab = Platform.labsOf(orgId)[0];
     const doctors = Platform.org(orgId)?.doctors || [];
     return hero("Klinik hesabı", "Klinik bilgileri, hekimler ve şifre.", false) +
@@ -164,6 +166,7 @@
       '<form id="doctor-form" class="doctor-form pad"><label class="sr-only" for="doctor-input">Hekim adı</label><input id="doctor-input" maxlength="80" placeholder="Örn. Dt. Ayşe Demir" autocomplete="off"><button class="secondary" type="submit">' + ico("plus") + "Ekle</button></form></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Hesap bilgileri</h2><p>Bilgilerde değişiklik için laboratuvarla iletişime geçin.</p></div></div><dl class="kv pad"><dt>Klinik</dt><dd>' + esc(S.org.name) + "</dd>" + (S.user.name && S.user.name !== S.org.name ? "<dt>Yetkili</dt><dd>" + esc(S.user.name) + "</dd>" : "") +
       "<dt>E-posta</dt><dd>" + esc(S.user.email) + "</dd><dt>Laboratuvar</dt><dd>" + esc(lab ? lab.name : "—") + "</dd></dl></section>" +
+      '<section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; işinizin durumu değişince anında haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Şifre değiştir</h2><p>En az 6 karakter.</p></div></div>' +
       '<form id="pass-form" class="pad form-stack"><label>Yeni şifre<input name="p1" type="password" required minlength="6" autocomplete="new-password"></label><label>Yeni şifre tekrar<input name="p2" type="password" required minlength="6" autocomplete="new-password"></label><p class="form-error" id="pass-error" hidden></p><div><button class="primary" type="submit">' + ico("check") + "Şifreyi kaydet</button></div></form></section></div>";
   }
@@ -191,7 +194,10 @@
       '<div class="callout">' + ico("lab") + '<div><strong>Laboratuvar bağlantısı yok</strong><p>Lütfen laboratuvarla iletişime geçin.</p></div></div>';
     const min = todayIso();
     draftTeeth.clear();
-    return hero("Yeni iş gönder", "İş emri laboratuvara anında düşer; kabul edildiğinde bildirim alırsınız.", false) +
+    const from = repeatFrom;
+    repeatFrom = null;
+    if (from) setTimeout(() => fillRepeat(from), 0);
+    return hero("Yeni iş gönder", from ? "#" + from.id + " numaralı işin bilgileri dolduruldu. Tarihleri seçip kontrol edin, sonra gönderin." : "İş emri laboratuvara anında düşer; kabul edildiğinde bildirim alırsınız.", false) +
       '<form class="panel new-job" id="new-job" novalidate><div class="nj-grid">' +
       '<div class="nj-col"><h2>Hasta ve iş</h2>' +
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +
@@ -208,6 +214,42 @@
       '<label class="note-label"><span class="note-title">Hekim notu' + Platform.noteHint("nj-hint") + '</span><textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label>' +
       '<div class="nj-files"><span class="nj-files-label">Tarama / fotoğraf</span>' + Files.picker('name="newFiles" id="nj-files"') + '<small id="nj-files-info">STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB</small></div></div></div>' +
       '<p class="form-error" id="nj-error" role="alert" hidden></p><div class="dialog-footer"><a class="secondary" href="#ozet">Vazgeç</a><button class="primary" type="submit">' + ico("send") + "İşi laboratuvara gönder</button></div></form>";
+  }
+
+  /** Diş metnini ("14-16, 21") şemadaki seçime çevirir. */
+  function teethFromText(value) {
+    const set = new Set();
+    for (const part of String(value || "").split(/[,;\s]+(?![-–])/)) {
+      const m = /^([1-4][1-8])\s*[-–]\s*([1-4][1-8])$/.exec(part.trim());
+      if (m) {
+        const row = toothRows.find((r) => r.includes(Number(m[1])) && r.includes(Number(m[2])));
+        if (row) { const [a, b] = [row.indexOf(Number(m[1])), row.indexOf(Number(m[2]))]; for (let i = Math.min(a, b); i <= Math.max(a, b); i++) set.add(row[i]); }
+        continue;
+      }
+      for (const t of part.match(/\b[1-4][1-8]\b/g) || []) set.add(Number(t));
+    }
+    return set;
+  }
+  function fillRepeat(j) {
+    const form = $("#new-job");
+    if (!form) return;
+    const f = form.elements;
+    f.doctor.value = j.doctor || "";
+    f.patientCode.value = j.patientCode || "";
+    const type = Platform.canonicalType(j.type || "");
+    if ([...f.type.options].some((o) => o.value === type)) f.type.value = type;
+    else if (type) { f.type.value = "__other"; $("#nj-other").hidden = false; f.otherType.value = type; }
+    Platform.showNoteHint("nj-hint", Platform.isImplantType(type));
+    f.shade.value = j.shade || "";
+    f.units.value = j.units || "";
+    for (const r of form.querySelectorAll('input[name="impression"]')) r.checked = r.value === (j.impression || "Dijital tarama");
+    f.temporary.checked = !!j.temporary;
+    f.teeth.value = j.teeth || "";
+    for (const t of teethFromText(j.teeth)) draftTeeth.add(t);
+    for (const b of form.querySelectorAll("[data-tooth]")) b.setAttribute("aria-pressed", String(draftTeeth.has(Number(b.dataset.tooth))));
+    // Yalnızca ilk gönderimdeki hekim notu (sonradan eklenen yazışmalar hariç)
+    f.doctorNotes.value = String(j.doctorNotes || "").split("\n").filter((l) => l && !l.startsWith("[")).join("\n");
+    f.due.focus();
   }
 
   /* ---------- İş detayı ---------- */
@@ -235,6 +277,7 @@
     const draft = { remake: $("#remake-note")?.value || "", act: $("#act-note")?.value || "", thread: $("#thread-input")?.value || "" };
     $("#detail-body").innerHTML = Live.widget(j) + Live.timeline(j) + actions +
       '<dl class="kv detail-kv">' + info.map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
+      (j.status !== "talep" ? '<div class="repeat-line"><button type="button" class="secondary" data-repeat="' + j.id + '">' + ico("plus") + "Aynı işi tekrar gönder</button><small>Bilgiler yeni iş formuna dolar; tarihleri seçip gönderirsiniz.</small></div>" : "") +
       Files.panel(j) +
       '<h3 class="sub-title">Notlar</h3><ul class="thread">' + (notes.map((n) => "<li>" + esc(n) + "</li>").join("") || '<li class="muted">Henüz not yok.</li>') + "</ul>" +
       '<form class="thread-form" id="thread-form"><label class="sr-only" for="thread-input">Laboratuvara not</label><input id="thread-input" maxlength="300" placeholder="Laboratuvara not yazın…" autocomplete="off"><button class="secondary" type="submit">' + ico("send") + "Gönder</button></form>";
@@ -284,6 +327,11 @@
 
   /* ---------- Olaylar ---------- */
   function route() {
+    const deep = /^is-(\d+)$/.exec(location.hash.slice(1));
+    if (deep) {
+      history.replaceState(null, "", location.pathname + "#isler");
+      if (Platform.job(Number(deep[1]))) setTimeout(() => openDetail(Number(deep[1])), 0);
+    }
     const h = location.hash.slice(1);
     page = pages[h] ? h : "ozet";
     setMenu(false);
@@ -316,6 +364,14 @@
       const f = $("#new-job").elements;
       f.teeth.value = compactTeeth(draftTeeth);
       f.units.value = draftTeeth.size || "";
+    }
+    if (el.dataset.repeat) {
+      const j = Platform.job(Number(el.dataset.repeat));
+      if (!j) return;
+      repeatFrom = j;
+      if ($("#detail").open) $("#detail").close();
+      if (location.hash === "#yeni") route(); else location.hash = "yeni";
+      return;
     }
     if (el.dataset.act) {
       const action = el.dataset.act;
