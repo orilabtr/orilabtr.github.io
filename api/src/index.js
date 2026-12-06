@@ -238,21 +238,57 @@ async function downloadFile(env, store, me, key) {
    Her gece işler, hesaplar, klinikler ve laboratuvar verisi (fiyat, cari, tahsilat) sıkıştırılıp
    ayrı veritabanına (orilab-files) yazılır. Son 30 gün saklanır. */
 const BACKUP_DAYS = 30;
-/* ---------- Sabah özeti: her sabah 08.00 (İstanbul) laboratuvar hesaplarına tek bildirim ---------- */
-const MORNING_CRON = "0 5 * * *";
+/* ---------- Sabah özeti: her sabah 09.00 (İstanbul) laboratuvar hesaplarına haftanın iş listesi ---------- */
+const MORNING_CRON = "0 6 * * *";
 const istanbulDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+const TEMP_STAGES = new Set(["gecici", "gecici_basildi", "gecici_prova", "gecici_goruldu", "gecici_duzeltme", "hekim_onay"]);
+const TEMP_TYPES = new Set(["Diş üstü geçici", "İmplant üstü geçici"]);
+const TEMP_PENDING = new Set(["kabul", "tasarim", "gecici", "gecici_basildi", "gecici_prova", "gecici_goruldu", "gecici_duzeltme"]);
+const isTemporaryJob = (j) => !!j.temporary || TEMP_STAGES.has(j.status) || TEMP_TYPES.has(j.type);
+const DAY_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+const MONTH_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const shortDay = (d) => { const x = new Date(d + "T00:00:00Z"); return DAY_SHORT[x.getUTCDay()] + " " + x.getUTCDate() + " " + MONTH_SHORT[x.getUTCMonth()]; };
+const jobLine = (j) => [j.patientCode || "#" + j.id, j.type, j.clinic].filter(Boolean).join(" · ");
+/** Bugünden pazara kadar: bitimler, gönderilecek geçici provalar, provalar ve gecikenler */
 async function morningSummary(env, labId) {
   const day = istanbulDay();
-  let due = 0, trial = 0, late = 0;
-  const rows = (await env.DB.prepare("SELECT data FROM jobs WHERE labId = ?").bind(labId).all()).results;
+  const dow = new Date(day + "T00:00:00Z").getUTCDay();
+  const end = new Date(Date.parse(day + "T00:00:00Z") + ((7 - dow) % 7) * 864e5).toISOString().slice(0, 10); // bu haftanın pazarı
+  const items = [], late = [];
+  const rows = (await env.DB.prepare("SELECT id, data FROM jobs WHERE labId = ?").bind(labId).all()).results;
   for (const r of rows) {
-    let j; try { j = JSON.parse(r.data); } catch { continue; }
-    if (!j || ["teslim", "red"].includes(j.status)) continue;
-    if (j.due === day) due++;
-    else if (j.due && j.due < day) late++;
-    if (j.trial === day) trial++;
+    let j; try { j = { ...JSON.parse(r.data), id: r.id }; } catch { continue; }
+    if (["teslim", "red"].includes(j.status)) continue;
+    if (j.due && j.due < day) late.push(j);
+    else if (j.due && j.due <= end) items.push({ date: j.due, kind: "Bitim", order: 0, j });
+    if (j.trial && j.trial >= day && j.trial <= end) {
+      if (isTemporaryJob(j)) { if (TEMP_PENDING.has(j.status)) items.push({ date: j.trial, kind: "Geçici prova", order: 1, j }); }
+      else items.push({ date: j.trial, kind: "Prova", order: 2, j });
+    }
   }
-  return { day, due, trial, late, text: "Bugün " + due + " teslim, " + trial + " prova, " + late + " geciken iş" };
+  items.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || (b.j.priority === "acil") - (a.j.priority === "acil") || a.j.id - b.j.id);
+  late.sort((a, b) => a.due.localeCompare(b.due));
+  const count = (list, kind) => list.filter((x) => x.kind === kind).length;
+  const todays = items.filter((x) => x.date === day);
+  const sumText = (list) => [["Bitim", "bitim"], ["Geçici prova", "geçici prova"], ["Prova", "prova"]].map(([k, t]) => count(list, k) ? count(list, k) + " " + t : "").filter(Boolean).join(" · ");
+  const lines = [];
+  lines.push("Bugün: " + (sumText(todays) || "planlı iş yok"));
+  lines.push("Bu hafta: " + (sumText(items) || "planlı iş yok") + (late.length ? " · " + late.length + " geciken" : ""));
+  if (late.length) {
+    lines.push("", "⚠ Geciken");
+    for (const j of late.slice(0, 5)) lines.push("• " + jobLine(j) + " (bitim " + shortDay(j.due) + ")");
+    if (late.length > 5) lines.push("• … " + (late.length - 5) + " geciken iş daha");
+  }
+  let lastDay = "", shown = 0;
+  for (const it of items) {
+    if (lines.join("\n").length > 1500) break;
+    if (it.date !== lastDay) { lines.push("", (it.date === day ? "Bugün · " : "") + shortDay(it.date)); lastDay = it.date; }
+    lines.push("• " + it.kind + (it.j.priority === "acil" ? " (ACİL)" : "") + " · " + jobLine(it.j));
+    shown++;
+  }
+  if (shown < items.length) lines.push("", "… ve " + (items.length - shown) + " iş daha — takvimde.");
+  return { day, end, due: count(items, "Bitim"), temporary: count(items, "Geçici prova"), trial: count(items, "Prova"), late: late.length, total: items.length,
+    title: "Günaydın · Bu hafta " + items.length + " iş" + (late.length ? ", " + late.length + " geciken" : ""), text: lines.join("\n") };
 }
 async function morningDigest(env) {
   const day = istanbulDay();
@@ -261,8 +297,8 @@ async function morningDigest(env) {
   const sent = [];
   for (const lab of labs) {
     const sum = await morningSummary(env, lab.id);
-    if (!sum.due && !sum.trial && !sum.late) continue; // yapılacak bir şey yoksa rahatsız etme
-    await sendPushes(env, [{ orgId: lab.id, jobId: null, title: "Günaydın · Sabah özeti", text: sum.text + ".", url: "./index.html#teslimat", tag: "sabah-" + day }]);
+    if (!sum.total && !sum.late) continue; // yapılacak bir şey yoksa rahatsız etme
+    await sendPushes(env, [{ orgId: lab.id, jobId: null, title: sum.title, text: sum.text, long: true, url: "./index.html#takvim", tag: "sabah-" + day }]);
     sent.push({ labId: lab.id, ...sum });
   }
   return sent;
@@ -393,7 +429,7 @@ async function sendPushes(env, items) {
     const last = list[list.length - 1];
     const msg = list.length > 1
       ? { title: "Orilab · " + list.length + " yeni bildirim", body: list.map((x) => x.text).join("\n").slice(0, 600), url: "./" + page }
-      : { title: last.title || "Orilab", body: last.text.slice(0, 600), url: last.url || "./" + page + (last.jobId ? "#is-" + last.jobId : ""), tag: last.tag || (last.jobId ? "is-" + last.jobId : undefined) };
+      : { title: last.title || "Orilab", body: last.text.slice(0, last.long ? 2000 : 600), url: last.url || "./" + page + (last.jobId ? "#is-" + last.jobId : ""), tag: last.tag || (last.jobId ? "is-" + last.jobId : undefined) };
     const payload = JSON.stringify(msg);
     for (const sub of subs) jobs.push((async () => {
       try {
