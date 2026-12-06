@@ -41,22 +41,28 @@ const Platform = (() => {
     ["Sabit protez · diş üstü", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "Lazer sinter metal porselen",
       "İnley / Onley", "Endokron", "Maryland", "Post-core", "Teleskop kron", "Hassas tutuculu kron"]],
     ["İmplant üstü sabit · tek diş ve köprü", ["İmplant üstü zirkon", "İmplant üstü E.max", "İmplant üstü metal porselen", "Kişiye özel abutment"]],
-    ["İmplant üstü sabit · tam çene", ["Toronto köprü (bar + akrilik diş)", "Bar üstü zirkon köprü (bar + zirkon diş)", "Monolitik zirkon tam çene",
+    ["İmplant üstü sabit · tam çene", ["Toronto köprü", "Bar üstü zirkon köprü", "Monolitik zirkon tam çene",
       "All-on-4 / All-on-6 hibrit", "İmplant üstü hibrit"]],
-    ["İmplant üstü hareketli · overdenture", ["Barlı overdenture (bar + çıkan protez)", "Barsız overdenture (locator / top)"]],
-    ["Sadece alt yapı · diş yok", ["Sadece bar (dişsiz)", "Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
+    ["İmplant üstü hareketli · overdenture", ["Barlı overdenture", "Barsız overdenture"]],
+    ["Sadece alt yapı · diş yok", ["Sadece bar", "Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
     ["Hareketli protez", ["Total protez", "İmmediat protez", "Bölümlü protez", "Akrilik bölümlü protez", "Esnek protez", "Hassas tutuculu protez",
       "Teleskopik protez", "Tamir / Besleme"]],
     ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
     ["Plak ve aparey", ["Gece plağı", "Şeffaf plak / Retainer", "Beyazlatma plağı", "Sporcu ağız koruyucu", "Horlama apareyi", "Ortodontik aparey", "Cerrahi rehber"]],
-    ["Model ve tasarım", ["Mock-up / Wax-up", "Dijital tasarım (yalnız tasarım)", "3D model baskısı", "Kişisel ölçü kaşığı", "Mum kapanış / kaide plak"]]
+    ["Model ve tasarım", ["Mock-up / Wax-up", "Dijital tasarım", "3D model baskısı", "Kişisel ölçü kaşığı", "Mum kapanış / kaide plak"]]
   ];
   /** Adı değişen eski iş türleri → yeni ad (eski kayıtlar ve fiyat listesi bozulmasın) */
   const TYPE_ALIASES = {
-    "İmplant üstü bar": "Sadece bar (dişsiz)",
-    "İmplant üstü barlı overdenture": "Barlı overdenture (bar + çıkan protez)",
-    "İmplant üstü barsız overdenture": "Barsız overdenture (locator / top)",
-    "İmplant destekli overdenture": "Barlı overdenture (bar + çıkan protez)"
+    "İmplant üstü bar": "Sadece bar",
+    "İmplant üstü barlı overdenture": "Barlı overdenture",
+    "İmplant üstü barsız overdenture": "Barsız overdenture",
+    "İmplant destekli overdenture": "Barlı overdenture",
+    "Toronto köprü (bar + akrilik diş)": "Toronto köprü",
+    "Bar üstü zirkon köprü (bar + zirkon diş)": "Bar üstü zirkon köprü",
+    "Barlı overdenture (bar + çıkan protez)": "Barlı overdenture",
+    "Barsız overdenture (locator / top)": "Barsız overdenture",
+    "Sadece bar (dişsiz)": "Sadece bar",
+    "Dijital tasarım (yalnız tasarım)": "Dijital tasarım"
   };
   const canonicalType = (t) => TYPE_ALIASES[t] || t;
   /** Fiyat aramak için bir türün tüm adları (yeni ad + eski adlar) */
