@@ -123,6 +123,31 @@
 .status-talep { color: #8a5a0b; background: #fff1d6; }
 .status-sinter { color: #a2470f; background: #ffe9d9; }
 .status-red { color: #923f37; background: #fbe9e6; }
+/* İş türüne göre üretim animasyonları */
+.live-detail { font-size: 13px; font-weight: 550; color: #5b5880; line-height: 1.35; }
+.live-card.compact .live-detail { font-size: 12px; }
+/* Total / bölümlü protez: dişler sırayla dizilir */
+.denture svg { position: absolute; inset: 10px 8px; width: calc(100% - 16px); height: calc(100% - 20px); }
+.dn-gum { fill: #f3b8c6; stroke: #d98aa0; stroke-width: 1.2; }
+.dn-tooth { fill: #fffdf6; stroke: #cfc6b0; stroke-width: .8; transform-box: fill-box; transform-origin: center; animation: placetooth 3.4s ease-in-out infinite; }
+@keyframes placetooth { 0% { opacity: 0; transform: translateY(-7px) scale(.6); } 12%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+/* İmplant: kron vidanın üstüne oturur */
+.im-gum { position: absolute; left: 14px; right: 14px; bottom: 10px; height: 26px; border-radius: 12px 12px 8px 8px; background: linear-gradient(#f5c2cf, #e9a3b5); }
+.im-screw { position: absolute; left: 50%; bottom: 14px; width: 14px; height: 34px; margin-left: -7px; border-radius: 3px 3px 6px 6px; background: repeating-linear-gradient(#b9bfcc 0 3px, #8d94a5 3px 6px); box-shadow: inset 0 0 0 1px #7b8293; }
+.im-crown { position: absolute; left: 50%; bottom: 44px; width: 34px; height: 28px; margin-left: -17px; border-radius: 12px 12px 9px 9px; background: linear-gradient(#ffffff, #f1ecdf); border: 1.5px solid #d8cfb8; animation: crownseat 3s ease-in-out infinite; }
+@keyframes crownseat { 0% { transform: translateY(-22px); opacity: 0; } 30% { opacity: 1; } 55%, 85% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(0); opacity: 0; } }
+/* Bar: implantlar üzerine bar oturur */
+.br-post { position: absolute; bottom: 14px; width: 10px; height: 30px; border-radius: 2px 2px 5px 5px; background: repeating-linear-gradient(#b9bfcc 0 3px, #8d94a5 3px 6px); }
+.br-post.p1 { left: 24px; } .br-post.p2 { left: 51px; } .br-post.p3 { left: 78px; }
+.br-bar { position: absolute; left: 18px; right: 18px; bottom: 44px; height: 9px; border-radius: 5px; background: linear-gradient(#e3e6ee, #a7aebd); box-shadow: 0 1px 0 #8d94a5; animation: barseat 3.2s ease-in-out infinite; }
+@keyframes barseat { 0% { transform: translateY(-20px); opacity: 0; } 30% { opacity: 1; } 55%, 85% { transform: translateY(0); opacity: 1; } 100% { opacity: 0; } }
+/* Plak: ısınan levha modelin üzerine basılır (termoform) */
+.pl-model { position: absolute; left: 18px; right: 18px; bottom: 10px; height: 22px; border-radius: 6px; background: #e8e2d4; display: flex; justify-content: space-around; align-items: flex-start; padding: 0 6px; }
+.pl-model i { width: 12px; height: 12px; margin-top: -9px; border-radius: 5px 5px 2px 2px; background: #f7f3ea; border: 1px solid #d6cdb8; }
+.pl-sheet { position: absolute; left: 12px; right: 12px; top: 22px; height: 6px; border-radius: 4px; background: rgba(123,104,200,.35); border: 1px solid rgba(123,104,200,.6); animation: press 3s ease-in-out infinite; }
+.pl-heat { position: absolute; left: 22px; right: 22px; top: 6px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #f6b26b, #e8743b, #f6b26b); opacity: .7; animation: blink 1.2s ease-in-out infinite; }
+@keyframes press { 0%, 15% { transform: translateY(0); border-radius: 4px; } 55%, 85% { transform: translateY(32px) scaleY(1.6); border-radius: 10px 10px 4px 4px; } 100% { transform: translateY(0); } }
+
 @media (max-width: 560px) {
   .live-card { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
   .live-card:not(.compact) .art { zoom: .76; }

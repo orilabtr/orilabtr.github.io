@@ -7,8 +7,8 @@ const STAGES = new Set(["talep", "kabul", "tasarim", "gecici", "gecici_basildi",
 const STAGE_LABELS = {
   talep: "Laboratuvar onayı bekliyor", kabul: "İş kabul edildi", tasarim: "Dijital tasarım yapılıyor", gecici: "Geçici hazırlanıyor",
   gecici_basildi: "Geçici basıldı", gecici_prova: "Geçici provaya gönderildi", gecici_goruldu: "Geçici prova görüldü",
-  gecici_duzeltme: "Geçici düzeltiliyor", hekim_onay: "Hekim onayladı", kazima: "CAM frezede kazınıyor", sinter: "Sinter fırınında",
-  uretim: "Son işlemler yapılıyor", prova: "Provaya gönderildi", hazir: "Teslime hazır", teslim: "Teslim edildi", red: "Laboratuvar talebi reddetti"
+  gecici_duzeltme: "Geçici düzeltiliyor", hekim_onay: "Hekim onayladı", kazima: "Frezede kazınıyor", sinter: "Sinter fırınında",
+  uretim: "Üretime alındı", prova: "Provaya gönderildi", hazir: "Teslime hazır", teslim: "Teslim edildi", red: "Laboratuvar talebi reddetti"
 };
 const SESSION_DAYS = 30;
 const MAX_BODY = 600000;

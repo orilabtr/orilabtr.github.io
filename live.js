@@ -29,17 +29,22 @@ const Live = (() => {
     check: () => '<div class="art check" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><path d="m12 20.5 5.5 5.5L28.5 15"/></svg></div>',
     done: () => '<div class="art check done" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><path d="m12 20.5 5.5 5.5L28.5 15"/></svg></div>',
     inbox: () => '<div class="art inbox" aria-hidden="true"><div class="i-tray"></div><div class="i-paper"></div></div>',
+    denture: () => '<div class="art denture" aria-hidden="true"><svg viewBox="0 0 80 60"><path class="dn-gum" d="M10 46C10 22 24 10 40 10s30 12 30 36h-10c0-16-9-26-20-26S20 30 20 46Z"/>' +
+      [[15.5, 40], [18, 30], [23, 22], [30, 16.5], [40, 14.5], [50, 16.5], [57, 22], [62, 30], [64.5, 40]].map(([x, y], i) => '<rect class="dn-tooth" style="animation-delay:' + (i * .22).toFixed(2) + 's" x="' + (x - 3) + '" y="' + (y - 3) + '" width="6" height="6.5" rx="2"/>').join("") + "</svg></div>",
+    implant: () => '<div class="art implant" aria-hidden="true"><div class="im-gum"></div><div class="im-screw"></div><div class="im-crown"></div></div>',
+    bar: () => '<div class="art bar" aria-hidden="true"><div class="im-gum"></div><span class="br-post p1"></span><span class="br-post p2"></span><span class="br-post p3"></span><span class="br-bar"></span></div>',
+    plate: () => '<div class="art plate" aria-hidden="true"><div class="pl-heat"></div><div class="pl-sheet"></div><div class="pl-model"><i></i><i></i><i></i><i></i></div></div>',
     x: () => '<div class="art check rejected" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><path d="m14 14 12 12M26 14 14 26"/></svg></div>'
   };
 
   /** Bir işin şu anki aşamasını animasyonlu kartla gösterir. */
   function widget(job, { compact = false } = {}) {
-    const meta = Platform.STAGES[job.status] || { label: job.status, anim: "inbox" };
+    const meta = Platform.stageView ? Platform.stageView(job) : (Platform.STAGES[job.status] || { label: job.status, anim: "inbox" });
     // Süre, dakika ve yüzde gösterilmez: her işin süresi farklıdır, yalnızca aşama ve animasyon görünür.
     const running = ["kazima", "sinter"].includes(job.status);
     return '<div class="live-card anim-' + meta.anim + (compact ? " compact" : "") + (running ? " is-running" : "") + '" data-live-job="' + job.id + '">' +
       (art[meta.anim] || art.inbox)() +
-      '<div class="live-copy"><span class="live-stage">' + esc(meta.label) + "</span></div></div>";
+      '<div class="live-copy"><span class="live-stage">' + esc(meta.label) + "</span>" + (meta.detail ? '<span class="live-detail">' + esc(meta.detail) + "</span>" : "") + "</div></div>";
   }
 
   /** Aşama zaman çizelgesi: yalnızca laboratuvarın gerçekten geçtiği aşamalar,

@@ -24,9 +24,9 @@ const Platform = (() => {
     gecici_goruldu: { label: "Geçici prova görüldü", short: "Geçici prova", anim: "check", group: "prova" },
     gecici_duzeltme: { label: "Geçici düzeltiliyor", short: "Düzeltme", anim: "design", group: "gecici" },
     hekim_onay: { label: "Hekim onayladı", short: "Onaylandı", anim: "check", group: "tasarim" },
-    kazima: { label: "CAM frezede kazınıyor", short: "Kazıma", anim: "mill", group: "kazima", hours: 2 },
+    kazima: { label: "Frezede kazınıyor", short: "Kazıma", anim: "mill", group: "kazima", hours: 2 },
     sinter: { label: "Sinter fırınında", short: "Sinter", anim: "furnace", group: "sinter", hours: 13 },
-    uretim: { label: "Son işlemler yapılıyor", short: "Son işlemler", anim: "brush", group: "uretim" },
+    uretim: { label: "Üretimde", short: "Üretimde", anim: "brush", group: "uretim" },
     prova: { label: "Provaya gönderildi", short: "Prova", anim: "truck", group: "prova" },
     hazir: { label: "Teslime hazır", short: "Hazır", anim: "box", group: "hazir" },
     teslim: { label: "Teslim edildi", short: "Teslim", anim: "done", group: "teslim" },
@@ -46,6 +46,58 @@ const Platform = (() => {
   const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
   const workTypeOptions = (selected) => WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' +
     list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
+
+  /* --- İş türüne göre aşama anlatımı ve animasyon ---
+     Her işin üretimi farklıdır: total protezde dişler dizilir, implantta üst yapı hazırlanır, plak termoformla basılır. */
+  function typeFamily(type) {
+    const t = String(type || "").toLocaleLowerCase("tr-TR");
+    if (/abutment/.test(t)) return "abutment";
+    if (/bar/.test(t) && /implant/.test(t)) return "bar";
+    if (/all-on|hibrit/.test(t)) return "hibrit";
+    if (/implant/.test(t) && /geçici/.test(t)) return "gecici";
+    if (/implant/.test(t)) return "implant";
+    if (/total/.test(t)) return "total";
+    if (/bölümlü/.test(t)) return "bolumlu";
+    if (/esnek/.test(t)) return "esnek";
+    if (/tamir|besleme/.test(t)) return "tamir";
+    if (/cerrahi rehber/.test(t)) return "rehber";
+    if (/plak|retainer|plağı/.test(t)) return "plak";
+    if (/mock-up|wax-up/.test(t)) return "waxup";
+    if (/geçici/.test(t)) return "gecici";
+    if (/metal destekli|metal porselen/.test(t)) return "metal";
+    if (/zirkon|e\.max|veneer|inley|onley|maryland/.test(t)) return "seramik";
+    if (/post/.test(t)) return "post";
+    return "";
+  }
+  const PRODUCTION = {
+    seramik: ["Porselen ve glaze uygulanıyor", "brush"],
+    metal: ["Metal alt yapı üzerine porselen işleniyor", "brush"],
+    post: ["Post-core hazırlanıyor", "implant"],
+    implant: ["İmplant üstü kron hazırlanıyor", "implant"],
+    abutment: ["Abutment hazırlanıyor", "implant"],
+    bar: ["Bar ve üst yapı hazırlanıyor", "bar"],
+    hibrit: ["Hibrit protez hazırlanıyor, dişler diziliyor", "bar"],
+    total: ["Dişler diziliyor, akrilik işleniyor", "denture"],
+    bolumlu: ["İskelet ve diş dizimi yapılıyor", "denture"],
+    esnek: ["Esnek protez hazırlanıyor", "denture"],
+    tamir: ["Tamir ve besleme yapılıyor", "denture"],
+    plak: ["Plak basılıyor ve kenarları düzeltiliyor", "plate"],
+    rehber: ["Cerrahi rehber basılıyor", "print"],
+    waxup: ["Mum modelaj yapılıyor", "brush"],
+    gecici: ["Geçici hazırlanıyor", "print"]
+  };
+  const DESIGN = { total: "Ölçü ve model hazırlanıyor", bolumlu: "Ölçü ve model hazırlanıyor", esnek: "Ölçü ve model hazırlanıyor", tamir: "Protez inceleniyor",
+    plak: "Model hazırlanıyor", bar: "Bar tasarımı yapılıyor", hibrit: "Hibrit tasarımı yapılıyor" };
+  const MILLING = { bar: "Bar frezede kazınıyor", hibrit: "Alt yapı frezede kazınıyor", abutment: "Abutment frezede kazınıyor", implant: "Kron frezede kazınıyor", seramik: "Frezede kazınıyor" };
+  /** Bir işin şu anki aşaması: başlık (Üretimde), iş türüne göre açıklama ve animasyon */
+  function stageView(job) {
+    const base = STAGES[job.status] || { label: job.status, short: job.status, anim: "inbox" };
+    const fam = typeFamily(job.type);
+    if (job.status === "uretim") { const p = PRODUCTION[fam]; return { ...base, detail: p ? p[0] : "İşiniz üretim aşamasında", anim: p ? p[1] : "brush" }; }
+    if (job.status === "tasarim" && DESIGN[fam]) return { ...base, label: fam === "tamir" ? "İnceleniyor" : "Hazırlık yapılıyor", detail: DESIGN[fam], anim: fam === "plak" ? "plate" : ["total", "bolumlu", "esnek", "tamir"].includes(fam) ? "denture" : "design" };
+    if (job.status === "kazima" && MILLING[fam]) return { ...base, detail: MILLING[fam] };
+    return base;
+  }
 
   /* --- İmplant işleri: ayrıntı hekim notuna yazılır; notun yanında yanıp sönen "?" ipucu --- */
   const isImplantType = (t) => /implant|all-on|abutment/i.test(String(t || "").replace(/İ/g, "I"));
@@ -272,7 +324,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
