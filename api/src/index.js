@@ -454,9 +454,10 @@ function requireLab(me) {
   if (me.user.role !== "lab") throw new ApiError("Bu işlem için laboratuvar hesabı gerekir.", 403);
 }
 /** Yönetici olmayan laboratuvar çalışanı; yöneticinin veya diğer laboratuvar çalışanlarının hesabını değiştiremez. */
-function guardAdmin(me, target) {
-  if (me.user.admin) return;
-  if (target.admin || target.role === "lab") throw new ApiError("Bu işlem için yönetici hesabı gerekir.", 403);
+/** Hesap açma, şifre, hesap kapatma/silme, yedek ve içe aktarma yalnızca yönetici hesabındadır. */
+function requireAdmin(me) {
+  requireLab(me);
+  if (!me.user.admin) throw new ApiError("Bu işlem yalnızca yönetici hesabıyla yapılabilir.", 403);
 }
 
 async function importLegacy(store, lab, list) {
@@ -482,7 +483,7 @@ async function importLegacy(store, lab, list) {
 const actions = {
   /* --- Hesaplar --- */
   async createAccount(store, me, a) {
-    requireLab(me);
+    requireAdmin(me);
     const email = emailKey(a.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new ApiError("Geçerli bir e-posta girin.");
     if (await store.userByEmail(email)) throw new ApiError("Bu e-posta ile bir hesap zaten var.");
@@ -513,7 +514,7 @@ const actions = {
   async setPassword(store, me, a) {
     const target = await store.user(a.userId);
     if (!target) throw new ApiError("Hesap bulunamadı.", 404);
-    if (target.id !== me.user.id) { requireLab(me); guardAdmin(me, target); }
+    if (target.id !== me.user.id) requireAdmin(me);
     if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
     target.salt = uid();
     target.passHash = await hashPassword(String(a.password), target.salt);
@@ -524,11 +525,10 @@ const actions = {
     return true;
   },
   async setActive(store, me, a) {
-    requireLab(me);
+    requireAdmin(me);
     const target = await store.user(a.userId);
     if (!target) throw new ApiError("Hesap bulunamadı.", 404);
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı kapatamazsınız.");
-    guardAdmin(me, target);
     target.active = !!a.active;
     store.putUser(target);
     if (!target.active) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
@@ -536,18 +536,16 @@ const actions = {
     return true;
   },
   async deleteAccount(store, me, a) {
-    requireLab(me);
+    requireAdmin(me);
     const target = await store.user(a.userId);
     if (!target) return true;
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı silemezsiniz.");
-    guardAdmin(me, target);
     store.deleteUser(target.id);
     await store.commit();
     return true;
   },
   async importJobs(store, me, a) {
-    requireLab(me);
-    if (!me.user.admin) throw new ApiError("Eski kayıtları yalnızca yönetici hesabı içe aktarabilir.", 403);
+    requireAdmin(me);
     const added = await importLegacy(store, me.org, a.jobs);
     await store.commit();
     return added;
@@ -588,7 +586,7 @@ const actions = {
     return { ok: true };
   },
   async backups(store, me, a, env) {
-    requireLab(me);
+    requireAdmin(me);
     if (!env.FILESDB) return [];
     return (await env.FILESDB.prepare("SELECT day, createdAt, size, jobs FROM backups ORDER BY day DESC LIMIT 40").all()).results;
   },

@@ -202,7 +202,7 @@ function initLabPlatform() {
     $("#user-chip").hidden = false;
     renderLabChrome();
     render();
-    if (!Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hesaplar") notify("İpucu: Kliniklere hesap açmak için soldaki “Klinik hesapları” bölümünü kullanın.");
+    if (isAdmin() && !Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hesaplar") notify("İpucu: Kliniklere hesap açmak için soldaki “Klinik hesapları” bölümünü kullanın.");
     Platform.onChange(() => {
       if (!Platform.session()) { location.replace("./giris.html"); return; }
       const dataChanged = localStore.syncFromServer();
@@ -800,8 +800,10 @@ function renderSettings() {
 const isAdmin = () => !!labSession?.user?.admin;
 /** Menüdeki "Yedekleme" bağlantısı yalnızca yöneticiye görünür */
 function syncAdminNav() {
-  const link = document.querySelector('.side-nav [data-page="yedekleme"]');
-  if (link) link.hidden = !isAdmin();
+  for (const page of ["yedekleme", "hesaplar"]) {
+    const link = document.querySelector('.side-nav [data-page="' + page + '"]');
+    if (link) link.hidden = !isAdmin();
+  }
 }
 function renderBackupPage() {
   syncAdminNav();
@@ -1226,6 +1228,8 @@ function renderDashExtra() {
 /* ---------- Klinik hesapları (laboratuvarın açtığı girişler) ---------- */
 function renderAccounts() {
   if (!labSession) return '<section class="panel feature-card"><div class="pad"><p class="small-empty">Yükleniyor…</p></div></section>';
+  syncAdminNav();
+  if (!isAdmin()) return '<section class="panel feature-card"><p class="small-empty pad">Hesap açma, şifre ve hesap yönetimi yalnızca yönetici hesabındadır.</p></section>';
   const users = Platform.users();
   const row = (u) => {
     const org = Platform.org(u.orgId);
