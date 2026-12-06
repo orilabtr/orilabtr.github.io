@@ -376,7 +376,7 @@ function renderFeature(page) {
   const active = document.activeElement;
   if (root.contains(active) && active.matches("input, select, textarea")) return;
   syncClinicDatalist();
-  if (["fiyatlar", "cari", "raporlar"].includes(page) && !canFinance()) { syncAdminNav(); root.innerHTML = noAccess("Fiyat, cari, tahsilat ve raporları yalnızca yönetici ve Admin hesapları görebilir."); return; }
+  if (["fiyatlar", "cari", "raporlar", "hekimler"].includes(page) && !canFinance()) { syncAdminNav(); root.innerHTML = noAccess(page === "hekimler" ? "Klinikleri yalnızca yönetici ve Admin hesapları görebilir." : "Fiyat, cari, tahsilat ve raporları yalnızca yönetici ve Admin hesapları görebilir."); return; }
   const renderers = { yedekleme: renderBackupPage, teslimat: renderDelivery, pano: renderBoard, hekimler: renderClinics, cari: renderLedgerPage, fiyatlar: renderPrices, raporlar: renderReports, ayarlar: renderSettings, hesaplar: renderAccounts };
   root.innerHTML = renderers[page]();
   if (page === "pano") bindBoard();
@@ -781,7 +781,7 @@ async function loadBackups() {
 document.addEventListener("click", async (e) => {
   const dl = e.target.closest("[data-backup-dl]");
   if (dl) { dl.disabled = true; try { await Platform.downloadBackup(dl.dataset.backupDl); } catch (err) { notify(err.message); } dl.disabled = false; return; }
-  if (e.target.closest("#logo-remove")) { delete S().settings.logo; if (localStore.save()) notify("Logo kaldırıldı."); renderFeature("ayarlar"); return; }
+  if (e.target.closest("#logo-remove") && canFinance()) { delete S().settings.logo; if (localStore.save()) notify("Logo kaldırıldı."); renderFeature("ayarlar"); return; }
   if (e.target.closest("#backup-now")) {
     const btn = e.target.closest("#backup-now"); btn.disabled = true;
     try { const r = await Platform.backupNow(); notify("Yedek alındı: " + r.jobs + " iş."); loadBackups(); } catch (err) { notify(err.message); }
@@ -791,7 +791,7 @@ document.addEventListener("click", async (e) => {
 function renderSettings() {
   setTimeout(() => Platform.mountAppCard($("#app-card"), notify), 0);
   const s = S().settings;
-  return '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
+  return '<div class="two-col">' + themeSection() + (canFinance() ? '<section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
     '<form id="settings-form" class="pad form-stack"><div class="form-grid"><label>Laboratuvar adı<input name="labName" maxlength="80" value="' + escapeHtml(s.labName) + '"></label>' +
     '<label>Telefon<input name="labPhone" maxlength="30" value="' + escapeHtml(s.labPhone) + '"></label></div>' +
     '<label>Adres<textarea name="labAddress" rows="2" maxlength="300">' + escapeHtml(s.labAddress) + "</textarea></label>" +
@@ -801,10 +801,15 @@ function renderSettings() {
     (s.logo ? '<button type="button" class="text-button danger" id="logo-remove">Kaldır</button>' : "") + "</div></div>" +
     '<label>WhatsApp mesaj şablonu<textarea name="waTemplate" rows="3" maxlength="400" placeholder="Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}. Teslim: {teslim}. {lab}">' + escapeHtml(s.waTemplate) + "</textarea>" +
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
-    '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" +
+    '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" : "") +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; yeni iş ve klinik hareketleri anında bildirim olarak gelsin.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
     "</div>";
 }
+/* Görünüm (açık / koyu tema) — her hesap kendi cihazında seçer */
+function themeSection() {
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Görünüm</h2><p>Bu cihazda kullanılacak tema.</p></div></div><div class="pad">' + Platform.themePicker() + "</div></section>";
+}
+
 /* ---------- Yedekleme (yalnızca yönetici hesabı) ---------- */
 const isAdmin = () => !!labSession?.user?.admin;
 /** Fiyat listesi, cari, tahsilat ve raporlar: yönetici ve yöneticinin "Admin" yaptığı hesaplar */
@@ -816,7 +821,7 @@ function syncAdminNav() {
     const link = document.querySelector('.side-nav [data-page="' + page + '"]');
     if (link) link.hidden = !isAdmin();
   }
-  for (const page of ["fiyatlar", "cari", "raporlar"]) {
+  for (const page of ["fiyatlar", "cari", "raporlar", "hekimler"]) {
     const link = document.querySelector('.side-nav [data-page="' + page + '"]');
     if (link) link.hidden = !canFinance();
   }
@@ -1239,7 +1244,7 @@ function renderDashExtra() {
   box.innerHTML = '<section class="panel feature-card"><div class="panel-head"><div><h2>Haftalık akış</h2><p>Son 8 hafta gelen ve teslim edilen iş</p></div>' + (canFinance() ? '<a class="text-button" href="#raporlar">Raporlar ' + svg("chevron") + "</a>" : "") + "</div>" +
     '<div class="pad"><div class="trend compact" role="img" aria-label="Son 8 hafta iş akışı">' + weeks.map((w) => '<div class="trend-col" title="' + w.label + " haftası: " + w.in + " gelen, " + w.out + ' teslim"><div class="trend-bars"><span class="t-in" style="height:' + (w.in / max * 100).toFixed(1) + '%"><i>' + (w.in || "") + '</i></span><span class="t-out" style="height:' + (w.out / max * 100).toFixed(1) + '%"><i>' + (w.out || "") + "</i></span></div><small>" + w.label + "</small></div>").join("") +
     '</div><ul class="calendar-legend legend-inline"><li class="lg-in">Gelen</li><li class="lg-out">Teslim</li></ul></div></section>' +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinik yükü</h2><p>En çok aktif işi olan klinikler</p></div><a class="text-button" href="#hekimler">Tümü ' + svg("chevron") + "</a></div>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinik yükü</h2><p>En çok aktif işi olan klinikler</p></div>' + (canFinance() ? '<a class="text-button" href="#hekimler">Tümü ' + svg("chevron") + "</a>" : "") + "</div>" +
     '<div class="pad">' + bars(loadByClinic, "count", (r) => r.count + " iş") + '<div class="dash-foot"><span>Geciken iş: <b class="' + (late ? "text-debt" : "text-ok") + '">' + late + "</b></span>" + (canFinance() ? "<span>Bu ay ciro: <b>" + fmtMoney(monthRevenue) + "</b></span>" : "") + "</div></div></section>";
 }
 
@@ -1396,8 +1401,8 @@ function initFeatures() {
     if (el.id === "delivery-print") printDeliveryList();
     if (el.matches("[data-dl-deliver]")) deliverSelected(el.dataset.dlDeliver, el);
     if (el.matches("[data-dl-open]")) openJob(Number(el.dataset.dlOpen), el);
-    if (el.matches("[data-clinic]")) openClinicDialog(el.dataset.clinic);
-    if (el.matches("[data-clinic-new]")) openClinicDialog(null);
+    if (el.matches("[data-clinic]") && canFinance()) openClinicDialog(el.dataset.clinic);
+    if (el.matches("[data-clinic-new]") && canFinance()) openClinicDialog(null);
     if (el.matches("[data-pay-for]")) openPaymentDialog(el.dataset.payFor);
     if (el.matches("[data-print-statement]")) printStatement(el.dataset.printStatement);
     if (el.matches("[data-pay-delete]") && confirm("Bu tahsilat kaydı silinsin mi?")) {
@@ -1424,12 +1429,13 @@ function initFeatures() {
     if (t.id === "price-clinic") { priceClinic = t.value; t.blur(); renderFeature("fiyatlar"); }
     if (t.id === "report-period") { reportPeriod = t.value; t.blur(); renderFeature("raporlar"); }
     if (t.id === "local-import" && t.files[0]) importLocal(t.files[0]);
-    if (t.id === "logo-file" && t.files[0]) setLogo(t.files[0]);
+    if (t.id === "logo-file" && t.files[0] && canFinance()) setLogo(t.files[0]);
     if (t.id === "delivery-date" && /^\d{4}-\d{2}-\d{2}$/.test(t.value)) { deliveryDay = t.value; t.blur(); renderFeature("teslimat"); }
   });
   panel.addEventListener("submit", (event) => {
     if (event.target.id !== "settings-form") return;
     event.preventDefault();
+    if (!canFinance()) return;
     const f = event.target.elements;
     for (const name of ["labName", "labPhone", "labAddress", "labTax", "waTemplate"]) S().settings[name] = f[name].value.trim();
     if (!S().settings.labName) S().settings.labName = "Orilab";

@@ -1,0 +1,19 @@
+/* Giriş sayfası — koyu tema */
+html[data-theme="dark"] { color-scheme: dark; --ink:#e7e8f1; --muted:#9ba1b8; --border:#3c4360; --paper:#2a3045; --canvas:#212638; --teal:#6c5ad0; --teal-dark:#7b6ad9; --err:#f08378; }
+html[data-theme="dark"] input { background-color:#242a3d; color:var(--ink); border-color:#424a66; }
+/* giris.html */
+html[data-theme="dark"] .tabs { background: #2d4350; }
+html[data-theme="dark"] .tabs button[aria-selected="true"] { background: #2a2d3c; }
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]), html[data-theme="dark"] select { border: 1px solid #416276; background: #263646; }
+html[data-theme="dark"] input:focus, html[data-theme="dark"] select:focus { outline: 3px solid #4f4178; }
+html[data-theme="dark"] .role:has(input:checked) { background: #34294e; }
+html[data-theme="dark"] .role i { background: #3d3356; }
+html[data-theme="dark"] .pw button { background: #2d4350; }
+html[data-theme="dark"] .meter { background: #324754; }
+html[data-theme="dark"] .btn-ghost { background: #2a2d3c; }
+html[data-theme="dark"] .btn-ghost:hover { background: #332e4c; border-color: #52437d; }
+html[data-theme="dark"] .error { background: #4d2f28; }
+html[data-theme="dark"] .ok { background: #392d54; color: #babfe2; }
+html[data-theme="dark"] .demo button { border: 1px dashed #564681; background: #352d45; }
+html[data-theme="dark"] .demo button:hover { background: #383052; }
+html[data-theme="dark"] .steps span { background: #354a58; }

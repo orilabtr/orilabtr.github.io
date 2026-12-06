@@ -312,6 +312,23 @@ const Platform = (() => {
     if (t) fetch(API + "/api/logout", { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ pushEndpoint }) }).catch(() => {});
   }
 
+  /* --- Tema (açık / koyu) --- */
+  const THEME_KEY = "orilab-theme";
+  const theme = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  function setTheme(t) {
+    const v = t === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = v;
+    try { localStorage.setItem(THEME_KEY, v); } catch { /* */ }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = v === "dark" ? "#212638" : (meta.dataset.light || meta.content);
+    for (const b of document.querySelectorAll("[data-theme-pick]")) b.setAttribute("aria-pressed", String(b.dataset.themePick === v));
+  }
+  const themePicker = () => '<div class="theme-picker" role="group" aria-label="Tema">' +
+    [["light", "Açık tema", '<span class="tp-swatch tp-light"></span>'], ["dark", "Koyu tema", '<span class="tp-swatch tp-dark"></span>']]
+      .map(([v, label, sw]) => '<button type="button" class="theme-option" data-theme-pick="' + v + '" aria-pressed="' + (theme() === v) + '">' + sw + "<span>" + label + "</span></button>").join("") + "</div>";
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-theme-pick]"); if (b) setTheme(b.dataset.themePick); });
+  { const meta = document.querySelector('meta[name="theme-color"]'); if (meta) { meta.dataset.light = meta.content; if (theme() === "dark") meta.content = "#212638"; } }
+
   /* --- Telefona kurulum (PWA) ve anlık bildirim --- */
   const PUSH_KEY = "orilab-push-endpoint";
   const swReady = ("serviceWorker" in navigator && (location.protocol === "https:" || LOCAL))
@@ -452,7 +469,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

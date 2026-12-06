@@ -1,0 +1,49 @@
+/* klinik.css */
+html[data-theme="dark"] .live-pill { color: #b1b6da; }
+html[data-theme="dark"] .bell b { border: 2px solid #43475b; }
+html[data-theme="dark"] .bell-panel { background: #2a2d3c; }
+html[data-theme="dark"] .note-item button { border-top: 1px solid #4b3a6c; }
+html[data-theme="dark"] .note-item button:hover { background: #2f284b; }
+html[data-theme="dark"] .note-item.unread button { background: #483526; }
+html[data-theme="dark"] .callout { border: 1px solid #7b6942; background: #51452a; color: #f2d5a5; }
+html[data-theme="dark"] .live-item:hover .live-card { border-color: #574682; }
+html[data-theme="dark"] .job-line { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .job-line:hover { background: #302749; }
+html[data-theme="dark"] .jl-main b { color: #b6bce2; }
+html[data-theme="dark"] .chip { border: 1px solid #4d3d72; background: #2a2d3c; }
+html[data-theme="dark"] .lab-list li { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .lab-avatar { background: #3b3259; }
+html[data-theme="dark"] .new-job input:not([type="checkbox"]):not([type="radio"]), html[data-theme="dark"] .new-job select, html[data-theme="dark"] .new-job textarea, html[data-theme="dark"] .action-box textarea, html[data-theme="dark"] .thread-form input { border: 1px solid #406275; background: #263646; }
+html[data-theme="dark"] .seg label { border: 1px solid #4d3d72; }
+html[data-theme="dark"] .seg label:has(input:checked) { background: #362d4e; color: #b8bee5; }
+html[data-theme="dark"] .action-box { border: 1px solid #4c4074; background: #35294d; }
+html[data-theme="dark"] .secondary.warn { color: #e7a7a2; border-color: #774940; }
+html[data-theme="dark"] .secondary.warn:hover { background: #4d2c28; }
+html[data-theme="dark"] .ok-line { background: #392d54; color: #babfe2; }
+html[data-theme="dark"] .detail-kv { background: #263749; }
+html[data-theme="dark"] .thread li { background: #372c4c; }
+html[data-theme="dark"] .repeat-line small { color: var(--muted, #a5a8b4); }
+/* live.css */
+html[data-theme="dark"] .live-card { border: 1px solid #4d3d71; background: linear-gradient(120deg, #2f284b, #263b4a); }
+html[data-theme="dark"] .live-card.anim-furnace { background: linear-gradient(120deg, #4e3d29, #4b3b27); border-color: #755d3f; }
+html[data-theme="dark"] .live-stage { color: #b8d6e7; }
+html[data-theme="dark"] .live-stage b { color: #b4bce6; }
+html[data-theme="dark"] .anim-furnace .live-stage b { color: #f0bb96; }
+html[data-theme="dark"] .live-temp { color: #f1c49e; }
+html[data-theme="dark"] .live-detail { color: #aabac3; }
+html[data-theme="dark"] .live-detail span { color: #b8d6e7; }
+html[data-theme="dark"] .live-bar { background: #3d355a; }
+html[data-theme="dark"] .anim-furnace .live-bar span { background: linear-gradient(90deg, #6f542a, #e2531c); }
+html[data-theme="dark"] .is-running .live-bar span::after { background: linear-gradient(90deg, transparent, #2a2d3c70, transparent); }
+html[data-theme="dark"] .check circle { fill: #3b3259; stroke: #b4bce6; }
+html[data-theme="dark"] .check path { stroke: #b4bce6; }
+html[data-theme="dark"] .check.rejected circle { fill: #54322c; stroke: #e5a39e; }
+html[data-theme="dark"] .check.rejected path { stroke: #e5a39e; }
+html[data-theme="dark"] .timeline li::before { background: #384e59; }
+html[data-theme="dark"] .tl-dot { background: #2a2d3c; border: 3px solid #4e3f75; }
+html[data-theme="dark"] .tl-done, html[data-theme="dark"] .tl-current { color: #b8d6e7; }
+html[data-theme="dark"] .tl-current .tl-label { color: #b4bce6; }
+html[data-theme="dark"] .status-talep { color: #f1d3a0; background: #5b4c30; }
+html[data-theme="dark"] .status-sinter { color: #f1bb9a; background: #5a412f; }
+html[data-theme="dark"] .status-red { color: #deaba7; background: #54322c; }
+html[data-theme="dark"] .live-detail { color: #a6a3c0; }

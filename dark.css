@@ -1,0 +1,120 @@
+/* Koyu tema — Ayarlar › Görünüm'den seçilir (bu cihazda saklanır).
+   Çok karanlık değil: lacivert-gri yüzeyler, lila vurgu. Alttaki renk kuralları açık temadan otomatik türetilmiştir. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e7e8f1; --ink-2: #c4c7d6; --muted: #9ba1b8; --faint: #737a93;
+  --navy: #cfc8f5; --navy-2: #b9aff0;
+  --lila: #9886e3; --lila-soft: #353158;
+  --bordo: #ec8aa5; --bordo-soft: #3b2532;
+  --border: #3c4360; --line: #333951;
+  --paper: #2a3045; --canvas: #212638;
+  --side: #191e33; --side-2: #252c4b; --side-text: #cfcde6;
+  --teal: #8070d8; --teal-dark: #9a8ce6;
+  --accent-soft: #353158; --danger: #f08378;
+  --shadow: 0 1px 2px #0003, 0 8px 22px #0000002e;
+}
+html[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
+/* styles.css */
+html[data-theme="dark"] .connection { color: #b1b6da; }
+html[data-theme="dark"] .connection i { background: #454f54; }
+html[data-theme="dark"] .hero { border: 1px solid #4d3f72; background: linear-gradient(113deg,#362d50 0%,#352d45 62%,#332a51 100%); }
+html[data-theme="dark"] .secondary, html[data-theme="dark"] .icon-button { background: #2a2d3c; border-color: #4d3d72; }
+html[data-theme="dark"] .secondary:hover:not(:disabled), html[data-theme="dark"] .icon-button:hover:not(:disabled) { background: #372f50; border-color: #52437d; }
+html[data-theme="dark"] .metric:hover:not(:disabled), html[data-theme="dark"] .metric[aria-pressed="true"] { background: #302446; }
+html[data-theme="dark"] .metric-label { color: #abbbc4; }
+html[data-theme="dark"] .mint { background: #3b3259; color: #b4bae1; }
+html[data-theme="dark"] .blue { background: #2b3952; color: #a7bddc; }
+html[data-theme="dark"] .amber { background: #5a482f; color: #eec89e; }
+html[data-theme="dark"] .purple { background: #3d2c54; color: #bdabd2; }
+html[data-theme="dark"] .rose { background: #552c2c; color: #d5adb0; }
+html[data-theme="dark"] .cyan { background: #372e58; color: #b2b7d9; }
+html[data-theme="dark"] .search, html[data-theme="dark"] .select-filter { border: 1px solid #4a3d71; background: #263646; }
+html[data-theme="dark"] .search:focus-within, html[data-theme="dark"] .select-filter:focus-within { outline: 2px solid #54447e; }
+html[data-theme="dark"] .search input::placeholder { color: #a2b0b8; }
+html[data-theme="dark"] thead { background: #332d4a; }
+html[data-theme="dark"] th { color: #acbac2; }
+html[data-theme="dark"] td { border-top: 1px solid #4a3b6d; }
+html[data-theme="dark"] .job-row:hover { background: #302749; }
+html[data-theme="dark"] .case { color: #b6bce2; }
+html[data-theme="dark"] .date-late { color: #e5a39e; }
+html[data-theme="dark"] .status-kabul { color: #b5c8d5; background: #2d4657; }
+html[data-theme="dark"] .status-tasarim { color: #d6aeb3; background: #542c2f; }
+html[data-theme="dark"] .status-kazima { color: #b3b9db; background: #372e58; }
+html[data-theme="dark"] .status-gecici, html[data-theme="dark"] .status-gecici_basildi { color: #bcaed2; background: #3a2b52; }
+html[data-theme="dark"] .status-gecici_prova, html[data-theme="dark"] .status-gecici_goruldu { color: #eecea2; background: #5a492f; }
+html[data-theme="dark"] .status-gecici_duzeltme { color: #deaba7; background: #54322c; }
+html[data-theme="dark"] .status-hekim_onay { color: #b6bbe2; background: #3c315e; }
+html[data-theme="dark"] .status-uretim { color: #a6c3e5; background: #2b3b52; }
+html[data-theme="dark"] .status-prova { color: #edc8a2; background: #5a492f; }
+html[data-theme="dark"] .status-hazir { color: #b6bbe2; background: #3c315e; }
+html[data-theme="dark"] .status-teslim { color: #bcb2d1; background: #392b53; }
+html[data-theme="dark"] .open-job { color: #a3b2bb; }
+html[data-theme="dark"] .open-job:hover { border-color: #4f4075; background: #3b3052; color: #b6bce5; }
+html[data-theme="dark"] .table-footer { border-top: 1px solid #463b6c; }
+html[data-theme="dark"] .panel-icon { background: #3a2f54; color: #b6bbdc; }
+html[data-theme="dark"] .deadline { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .date-tile { background: #382f4e; color: #b9bddd; }
+html[data-theme="dark"] .small-empty { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .deadlines-link { border-top: 1px solid #4a3b6d; }
+html[data-theme="dark"] .deadlines-link:hover { background: #35294d; }
+html[data-theme="dark"] .day-count, html[data-theme="dark"] .deadline-kind, html[data-theme="dark"] .calendar-legend li { background: var(--schedule-bg, #2f4450); }
+html[data-theme="dark"] .weekday { background: #352b50; }
+html[data-theme="dark"] .calendar-day, html[data-theme="dark"] .calendar-blank { background: #2a2d3c; }
+html[data-theme="dark"] .calendar-day:hover, html[data-theme="dark"] .calendar-day[aria-pressed="true"] { background: #392d54; }
+html[data-theme="dark"] .load-error { border: 1px solid #754d3f; background: #4d3128; color: #e3aea6; }
+html[data-theme="dark"] .dialog-body input:not([type="checkbox"]), html[data-theme="dark"] .dialog-body select, html[data-theme="dark"] .dialog-body textarea { border: 1px solid #406275; background: #263646; }
+html[data-theme="dark"] .temporary-flow { border: 1px solid #4c4074; background: #35294d; }
+html[data-theme="dark"] .job-extra { background: #263749; }
+html[data-theme="dark"] .delete-job { border-color: #774940; color: #e7a7a2; }
+html[data-theme="dark"] .delete-job:hover:not(:disabled) { border-color: #804c45; background: #4d2c28; }
+html[data-theme="dark"] .delete-confirmation { border: 1px solid #774940; background: #492d26; color: #e8afa8; }
+html[data-theme="dark"] .form-error { background: #4d2f28; color: #e9a69f; }
+@media (max-width: 470px) {
+  html[data-theme="dark"] .job-row { border-top: 1px solid #4a3b6d; }
+  html[data-theme="dark"] .open-job { background: #332e4c; }
+}
+html[data-theme="dark"] .demo-banner { border: 1px solid #7b6942; background: #51452a; color: #f2d5a5; }
+html[data-theme="dark"] .dash-foot { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .text-debt { color: #e5a39e !important; }
+html[data-theme="dark"] .text-ok { color: #b6bce2 !important; }
+html[data-theme="dark"] .icon-button.ghost:hover { color: #e5a39e; background: #4d2c28; }
+html[data-theme="dark"] .pay-row { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .board-col { background: #372c4c; }
+html[data-theme="dark"] .board-col.drop-target { background: #3d3356; }
+html[data-theme="dark"] .board-col header b { background: #2a2d3c; }
+html[data-theme="dark"] .board-card { background: #2a2d3c; }
+html[data-theme="dark"] .board-card:hover { border-color: #54457f; }
+html[data-theme="dark"] .avatar { background: #3b3259; color: #b4bae1; }
+html[data-theme="dark"] .board-next { border: 1px solid #4c3f74; background: #312b4a; }
+html[data-theme="dark"] .bar-track { background: #362e52; }
+html[data-theme="dark"] .t-in { background: #413366; }
+html[data-theme="dark"] .lg-in { background: #3b3259; color: #b8bee0; }
+html[data-theme="dark"] .form-stack input, html[data-theme="dark"] .form-stack textarea, html[data-theme="dark"] .form-stack select { border: 1px solid #406275; background: #263646; }
+html[data-theme="dark"] .mini-stats div { background: #263749; }
+html[data-theme="dark"] .hint-warn { background: #52422b; color: #f2d0a3; }
+html[data-theme="dark"] .link-row { border-top: 1px solid #4c3b6c; }
+html[data-theme="dark"] .demo-note { background: #51452a; border: 1px solid #7b6942; color: #f2d5a5; }
+html[data-theme="dark"] .money-input input { border: 1px solid #406275; background: #263646; }
+html[data-theme="dark"] .money-input input:focus { outline: 2px solid #54447e; }
+html[data-theme="dark"] .tooth-chart { background: #2a2d3c; }
+html[data-theme="dark"] .tooth-row + .tooth-row { border-top: 1px dashed #4f4075; }
+html[data-theme="dark"] .tooth { border: 1px solid #4e3f74; background: #263646; color: #b1b7d9; }
+html[data-theme="dark"] .tooth-mid { background: #423564; }
+html[data-theme="dark"] .price-box { border: 1px solid #4c4074; background: #35294d; }
+html[data-theme="dark"] .price-preview { color: #bbc0df; }
+@media (max-width: 470px) {
+  html[data-theme="dark"] .data-table .job-row td { border-top: 1px solid #4a3b6d; }
+}
+html[data-theme="dark"] .bell b { border: 2px solid #43475b; }
+html[data-theme="dark"] .bell-panel { background: #2a2d3c; }
+html[data-theme="dark"] .note-item button { border-top: 1px solid #4b3a6c; }
+html[data-theme="dark"] .note-item button:hover { background: #2f284b; }
+html[data-theme="dark"] .note-item.unread button { background: #483526; }
+html[data-theme="dark"] .uc-avatar { background: #3b3259; }
+html[data-theme="dark"] .uc-out:hover { background: #332e4c; color: #e5a39e; }
+html[data-theme="dark"] .src-tag { background: #5b4c30; color: #f1d3a0; }
+html[data-theme="dark"] .mini-live.is-sinter .live-bar span { background: linear-gradient(90deg, #6f542a, #e2531c); }
+html[data-theme="dark"] .lab-code-box { background: #35294d; }
+html[data-theme="dark"] .status-talep { color: #f1d3a0; background: #5b4c30; }
+html[data-theme="dark"] .status-sinter { color: #f1bb9a; background: #5a412f; }
+html[data-theme="dark"] .cred-box { background: #35294d; }

@@ -645,6 +645,8 @@ const actions = {
     // Başka cihaz bu arada kaydettiyse üzerine yazma: güncel kopyayı döndür, istemci birleştirsin
     const cur = await store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(me.org.id).first();
     if (cur && a.base !== undefined && a.base !== cur.updatedAt) return { conflict: true, data: labDataFor(me.user, JSON.parse(cur.data)), updatedAt: cur.updatedAt };
+    // Normal personel klinik kartı, laboratuvar bilgisi, fiyat veya tahsilat değiştiremez: kayıt yok sayılır
+    if (!canFinance(me.user)) return { updatedAt: cur?.updatedAt || null };
     let next = a.data;
     if (!canFinance(me.user)) {
       // Yetkisiz hesap fiyat / tahsilat / iskonto göremez ve değiştiremez: sunucudaki değerler korunur
