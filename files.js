@@ -40,17 +40,21 @@ const Files = (() => {
   const findFile = (jobId, key) => (Platform.job(Number(jobId))?.files || []).find((f) => f.key === key);
 
   /** Seçilen dosyaları sırayla yükler; ilerleme çubuğunu günceller */
-  async function upload(jobId, fileList, progressEl) {
+  async function upload(jobId, fileList, progressHint) {
     const list = [...fileList];
     let ok = 0;
+    // Ekran yenilenince çubuk yeniden çizilir; her seferinde güncel olanı bul
+    const bar = () => document.querySelector('.files-panel[data-files-for="' + jobId + '"] .file-progress') || (progressHint?.isConnected ? progressHint : null);
+    let progressEl = null;
     for (const [i, file] of list.entries()) {
+      progressEl = bar();
       if (progressEl) { progressEl.hidden = false; progressEl.querySelector("span").textContent = (list.length > 1 ? (i + 1) + "/" + list.length + " · " : "") + file.name; }
       try {
-        await Platform.uploadFile(jobId, file, (r) => { if (progressEl) progressEl.querySelector("b").style.width = Math.round(r * 100) + "%"; });
+        await Platform.uploadFile(jobId, file, (r) => { const el = bar(); if (el) { el.hidden = false; el.querySelector("b").style.width = Math.round(r * 100) + "%"; } });
         ok++;
       } catch (e) { notify(e.message); }
     }
-    if (progressEl) progressEl.hidden = true;
+    progressEl = bar(); if (progressEl) progressEl.hidden = true;
     if (ok) notify(ok === 1 ? "Dosya eklendi." : ok + " dosya eklendi.");
     afterChange(jobId);
     return ok;

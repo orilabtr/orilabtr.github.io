@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1e2550">
   <meta name="description" content="Orilab laboratuvar ve klinik girişi.">
   <title>Orilab Giriş</title>
-  <link rel="icon" href="./icon.svg?v=orilab-52" type="image/svg+xml">
+  <link rel="icon" href="./icon.svg?v=orilab-53" type="image/svg+xml">
   <style>
     :root { --ink:#192b3a; --muted:#526875; --border:#dbe5ec; --paper:#fff; --canvas:#f4f7fa; --teal:#1c2454; --teal-dark:#161b40; --mint:#a593d8; --navy:#122532; --err:#a1322b;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
@@ -99,7 +99,7 @@
 <body>
   <div class="wrap">
     <aside class="side">
-      <a class="brand" href="./tanitim.html"><img src="./icon.svg?v=orilab-52" alt="">Orilab</a>
+      <a class="brand" href="./tanitim.html"><img src="./icon.svg?v=orilab-53" alt="">Orilab</a>
       <div>
         <h1>Laboratuvar ve klinik <em>aynı ekranda.</em></h1>
         <p>Klinikler iş gönderir, laboratuvar kabul eder. Her aşama değişikliği kliniğe anında bildirim olarak düşer.</p>
@@ -145,7 +145,7 @@
       </div>
     </main>
   </div>
-  <script src="./platform.js?v=orilab-52"></script>
+  <script src="./platform.js?v=orilab-53"></script>
   <script>
   "use strict";
   (async () => {
@@ -179,8 +179,15 @@
       const f = loginForm.elements;
       showErr($("#login-error"), "");
       if (!f.email.value.trim() || !f.password.value) return showErr($("#login-error"), "E-posta ve şifrenizi girin.");
-      try { go(await Platform.login(f.email.value, f.password.value, f.remember.checked)); }
-      catch (err) { showErr($("#login-error"), err.message); f.password.select(); }
+      const btn = loginForm.querySelector('[type="submit"]');
+      if (btn?.disabled) return;
+      if (btn) btn.disabled = true;
+      try {
+        const s = await Platform.login(f.email.value, f.password.value, f.remember.checked);
+        if (!s?.user) throw new Error("Giriş tamamlanamadı. Sayfayı yenileyip tekrar deneyin.");
+        go(s);
+      }
+      catch (err) { showErr($("#login-error"), err.message); f.password.select(); if (btn) btn.disabled = false; }
     });
     $("#forgot").addEventListener("click", (e) => {
       e.preventDefault();

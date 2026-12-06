@@ -94,10 +94,13 @@ class Store {
       .bind(j.labId, j.clinicOrgId || null, j.version, JSON.stringify(data), id, expectedVersion).run();
     return res.meta.changes > 0;
   }
-  linkJobs(clinicOrgId, clinicName, labId) {
-    this.pending.push(this.db.prepare(
-      "UPDATE jobs SET clinicOrgId = ?, data = json_set(data, '$.clinicOrgId', ?) WHERE labId = ? AND clinicOrgId IS NULL AND lower(trim(json_extract(data, '$.clinic'))) = lower(?)"
-    ).bind(clinicOrgId, clinicOrgId, labId, norm(clinicName)));
+  /** Klinik adı eşleşen sahipsiz işleri kliniğe bağlar (Türkçe harf duyarlı eşleştirme JS tarafında). */
+  async linkJobs(clinicOrgId, clinicName, labId) {
+    const rows = (await this.db.prepare("SELECT id, json_extract(data, '$.clinic') AS clinic FROM jobs WHERE labId = ? AND clinicOrgId IS NULL").bind(labId).all()).results;
+    for (const r of rows) {
+      if (lower(r.clinic) !== lower(clinicName)) continue;
+      this.pending.push(this.db.prepare("UPDATE jobs SET clinicOrgId = ?, data = json_set(data, '$.clinicOrgId', ?) WHERE id = ? AND clinicOrgId IS NULL").bind(clinicOrgId, clinicOrgId, r.id));
+    }
   }
   deleteJob(id) {
     this.pending.push(this.db.prepare("DELETE FROM jobs WHERE id = ?").bind(id));
@@ -161,19 +164,28 @@ async function storePut(env, key, buf, name) {
 async function storeGet(env, key) {
   const meta = await env.FILESDB.prepare("SELECT gzip, chunks, size FROM file_meta WHERE key = ?").bind(key).first();
   if (!meta) return null;
-  const { results } = await env.FILESDB.prepare("SELECT data FROM file_chunks WHERE key = ? ORDER BY idx").bind(key).all();
-  const parts = results.map((r) => new Uint8Array(r.data));
-  let body = new Blob(parts).stream();
+  // Parçalar tek tek okunur; büyük dosyada bellek sınırı aşılmaz
+  let idx = 0;
+  let body = new ReadableStream({
+    async pull(ctrl) {
+      if (idx >= meta.chunks) return ctrl.close();
+      const row = await env.FILESDB.prepare("SELECT data FROM file_chunks WHERE key = ? AND idx = ?").bind(key, idx++).first();
+      if (!row) return ctrl.close();
+      ctrl.enqueue(new Uint8Array(row.data));
+    }
+  });
   if (meta.gzip) body = body.pipeThrough(new DecompressionStream("gzip"));
   return { body, size: meta.size };
 }
 async function purgeFiles(env, j) {
   if (!env?.FILESDB) return;
-  for (const f of j.files || []) { try { await storeDelete(env, f.key); } catch (e) { console.error("file purge", e?.message); } }
+  for (const f of j.files || []) { if (!ownKey(j, f.key)) continue; try { await storeDelete(env, f.key); } catch (e) { console.error("file purge", e?.message); } }
 }
 async function storeDelete(env, key) {
   await env.FILESDB.batch([env.FILESDB.prepare("DELETE FROM file_chunks WHERE key = ?").bind(key), env.FILESDB.prepare("DELETE FROM file_meta WHERE key = ?").bind(key)]);
 }
+const ownKey = (j, key) => typeof key === "string" && key.startsWith("j" + j.id + "/");
+const decodeSafe = (v) => { try { return decodeURIComponent(v); } catch { throw new ApiError("Geçersiz dosya adı."); } };
 const FILES_PER_JOB = 40;
 const FILE_EXT = /\.(stl|ply|obj|3mf|dcm|zip|rar|7z|jpg|jpeg|png|webp|heic|heif|gif|pdf|mp4|mov)$/i;
 const canAccessJob = (me, j) => !!j && (me.user.role === "lab" ? j.labId === me.org.id : j.clinicOrgId === me.org.id);
@@ -182,7 +194,7 @@ async function uploadFile(request, env, store, me, url) {
   if (!env.FILESDB) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
   const j = await store.job(Number(url.searchParams.get("job")));
   if (!canAccessJob(me, j)) throw new ApiError("İş bulunamadı.", 404);
-  const name = safeName(decodeURIComponent(request.headers.get("X-File-Name") || ""));
+  const name = safeName(decodeSafe(request.headers.get("X-File-Name") || ""));
   if (!FILE_EXT.test(name)) throw new ApiError("Bu dosya türü desteklenmiyor. Tarama (STL, PLY, OBJ), fotoğraf, PDF veya ZIP yükleyin.");
   const size = Number(request.headers.get("Content-Length") || 0);
   if (size > FILE_MAX) throw new ApiError("Dosya en fazla 25 MB olabilir.", 413);
@@ -232,6 +244,7 @@ function cleanJobInput(data) {
     else if (Array.isArray(v) || typeof v === "object") { const s = JSON.stringify(v); if (s.length < 4000) out[k] = v; }
   }
   if (out.status != null && !STAGES.has(out.status)) throw new ApiError("Geçerli bir aşama seçin.");
+  for (const k of ["received", "due", "trial"]) if (out[k] && !/^\d{4}-\d{2}-\d{2}$/.test(out[k])) out[k] = "";
   if (out.units != null && out.units !== "") { const n = Number(out.units); out.units = Number.isSafeInteger(n) && n > 0 ? n : null; }
   return out;
 }
@@ -262,6 +275,10 @@ async function openSession(env, userId) {
 }
 
 /* ---------- Kullanıcıya göre görünüm ---------- */
+/** Kliniğe gönderilen iş alanları: laboratuvarın iç notu, fiyatı, teknisyeni vb. gitmez. */
+const CLINIC_VIEW = ["id", "labId", "clinicOrgId", "clinic", "doctor", "patientCode", "type", "shade", "units", "teeth", "impression", "temporary", "priority", "due", "trial", "received",
+  "doctorNotes", "files", "remake", "remakeOf", "remakeReason", "clinicReceivedAt", "status", "history", "source", "createdAt", "updatedAt", "version", "material", "implant"];
+const clinicJob = (j) => { const o = {}; for (const k of CLINIC_VIEW) if (j[k] !== undefined) o[k] = j[k]; return o; };
 async function stateFor(store, me) {
   const { user, org } = me;
   const revision = await store.revision();
@@ -273,12 +290,17 @@ async function stateFor(store, me) {
   }
   const labs = await Promise.all((org.labIds || []).map((id) => store.org(id)));
   const [jobs, notifications] = await Promise.all([store.jobsWhere("clinicOrgId", org.id), store.notifications(org.id)]);
-  return { revision, me: publicUser(user), org: publicOrg(org), orgs: [publicOrg(org), ...labs.filter(Boolean).map(publicOrg)], users: [publicUser(user)], jobs, notifications };
+  return { revision, me: publicUser(user), org: publicOrg(org), orgs: [publicOrg(org), ...labs.filter(Boolean).map(publicOrg)], users: [publicUser(user)], jobs: jobs.map(clinicJob), notifications };
 }
 
 /* ---------- İşlemler ---------- */
 function requireLab(me) {
   if (me.user.role !== "lab") throw new ApiError("Bu işlem için laboratuvar hesabı gerekir.", 403);
+}
+/** Yönetici olmayan laboratuvar çalışanı; yöneticinin veya diğer laboratuvar çalışanlarının hesabını değiştiremez. */
+function guardAdmin(me, target) {
+  if (me.user.admin) return;
+  if (target.admin || target.role === "lab") throw new ApiError("Bu işlem için yönetici hesabı gerekir.", 403);
 }
 
 async function importLegacy(store, lab, list) {
@@ -289,6 +311,7 @@ async function importLegacy(store, lab, list) {
     const key = raw.submissionKey ? "legacy-" + String(raw.submissionKey).slice(0, 60) : "legacy-" + (raw.id ?? "") + "-" + (raw.updatedAt || raw.received || "");
     let data;
     try { data = cleanJobInput({ ...raw, status: STAGES.has(raw.status) ? raw.status : "kabul" }); } catch { continue; }
+    delete data.files;
     const clinic = clinics.find((c) => lower(c.name) === lower(raw.clinic));
     const history = Array.isArray(raw.history) && raw.history.length
       ? raw.history.filter((h) => h && STAGES.has(h.status)).slice(-60).map((h) => ({ status: h.status, at: String(h.at || raw.updatedAt || now()), by: "lab" }))
@@ -322,7 +345,7 @@ const actions = {
         store.putOrg(clinic);
       }
       orgId = clinic.id;
-      store.linkJobs(clinic.id, name, lab.id);
+      await store.linkJobs(clinic.id, name, lab.id);
     }
     const salt = uid();
     const user = { id: uid(), role: a.role === "clinic" ? "clinic" : "lab", admin: false, active: true, name: text(norm(a.name) || norm(a.orgName), 80), email,
@@ -334,7 +357,7 @@ const actions = {
   async setPassword(store, me, a) {
     const target = await store.user(a.userId);
     if (!target) throw new ApiError("Hesap bulunamadı.", 404);
-    if (target.id !== me.user.id) requireLab(me);
+    if (target.id !== me.user.id) { requireLab(me); guardAdmin(me, target); }
     if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
     target.salt = uid();
     target.passHash = await hashPassword(String(a.password), target.salt);
@@ -349,6 +372,7 @@ const actions = {
     const target = await store.user(a.userId);
     if (!target) throw new ApiError("Hesap bulunamadı.", 404);
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı kapatamazsınız.");
+    guardAdmin(me, target);
     target.active = !!a.active;
     store.putUser(target);
     if (!target.active) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
@@ -360,6 +384,7 @@ const actions = {
     const target = await store.user(a.userId);
     if (!target) return true;
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı silemezsiniz.");
+    guardAdmin(me, target);
     store.deleteUser(target.id);
     await store.commit();
     return true;
@@ -383,7 +408,7 @@ const actions = {
     j.updatedAt = now(); j.version++;
     if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
     await store.commit();
-    if (env.FILESDB) await storeDelete(env, a.key);
+    if (env.FILESDB && ownKey(j, a.key)) await storeDelete(env, a.key);
     return true;
   },
   async fileUsage(store, me, a, env) {
@@ -425,10 +450,17 @@ const actions = {
   async createJobByLab(store, me, a) {
     requireLab(me);
     const data = cleanJobInput(a.data);
+    delete data.files;
     const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(data.clinic));
     const status = data.status || "kabul";
-    const j = { ...data, status, labId: me.org.id, clinicOrgId: clinic?.id || null, source: "lab", history: [{ status, at: now(), by: "lab" }], createdAt: now(), updatedAt: now(), version: 1 };
-    await store.insertJob(j);
+    const sub = /^[\w-]{6,80}$/.test(String(a.data?.submissionKey || "")) ? "sub-" + a.data.submissionKey : null;
+    const j = { ...data, status, labId: me.org.id, clinicOrgId: clinic?.id || null, source: "lab", legacyKey: sub, history: [{ status, at: now(), by: "lab" }], createdAt: now(), updatedAt: now(), version: 1 };
+    if (!(await store.insertJob(j))) {
+      // Aynı form iki kez gönderildi: ilk kaydı döndür
+      const row = await store.db.prepare("SELECT id, data FROM jobs WHERE legacyKey = ?").bind(sub).first();
+      if (row) return { ...JSON.parse(row.data), id: row.id };
+      throw new ApiError("İş kaydedilemedi; yeniden deneyin.");
+    }
     if (clinic) store.notify(clinic.id, j.id, "Laboratuvar işinizi kaydetti: " + stageMessage(j));
     await store.commit();
     return j;
@@ -442,12 +474,13 @@ const actions = {
     const data = cleanJobInput(patch);
     delete data.files; // dosyalar yalnızca yükleme/silme ile değişir
     const prev = j.status;
+    const prevClinic = j.clinic;
     const expected = j.version;
     Object.assign(j, data, { updatedAt: now(), version: j.version + 1 });
     if (prev !== j.status) j.history = [...(j.history || []), { status: j.status, at: now(), by: "lab" }].slice(-80);
-    if (!j.clinicOrgId) {
+    if (!j.clinicOrgId || (data.clinic !== undefined && lower(data.clinic) !== lower(prevClinic))) {
       const clinic = (await store.orgs()).find((o) => o.type === "clinic" && (o.labIds || []).includes(me.org.id) && lower(o.name) === lower(j.clinic));
-      if (clinic) j.clinicOrgId = clinic.id;
+      j.clinicOrgId = clinic?.id || null;
     }
     if (!(await store.updateJob(j, expected))) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
     if (prev !== j.status && j.clinicOrgId) store.notify(j.clinicOrgId, j.id, stageMessage(j));
@@ -470,9 +503,11 @@ const actions = {
     if (me.user.role !== "clinic") throw new ApiError("Bu işlem klinik hesabı içindir.", 403);
     const labId = (me.org.labIds || [])[0];
     if (!labId) throw new ApiError("Hesabınız bir laboratuvara bağlı değil.");
-    const data = cleanJobInput(a.data);
-    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid; delete data.remake; delete data.remakeOf; delete data.remakeFree; delete data.files;
+    const input = cleanJobInput(a.data);
+    const data = {};
+    for (const k of ["doctor", "patientCode", "type", "shade", "units", "teeth", "impression", "priority", "due", "trial", "temporary", "doctorNotes", "material", "implant"]) if (input[k] !== undefined) data[k] = input[k];
     data.priority = data.priority === "acil" ? "acil" : "";
+    if (input.remake === true) data.remake = true; // hekim RPT işaretledi
     const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
       received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
     await store.insertJob(j);
@@ -495,6 +530,9 @@ const actions = {
     const addNote = (t) => { j.doctorNotes = [j.doctorNotes, "[" + stamp + " · " + (userName || "Klinik") + "] " + t].filter(Boolean).join("\n").slice(-6000); };
     let message = "";
     const expected = j.version;
+    const PROVA = ["prova", "gecici_prova", "gecici_goruldu"];
+    if ((a.action === "approve" || a.action === "revise") && !PROVA.includes(j.status)) throw new ApiError("Bu iş şu an prova aşamasında değil.");
+    if (a.action === "received" && !["hazir", "teslim"].includes(j.status)) throw new ApiError("İş henüz teslime hazır değil.");
     if (a.action === "approve") {
       const next = j.temporary && ["gecici_prova", "gecici_goruldu"].includes(j.status) ? "hekim_onay" : "uretim";
       addNote("Prova onaylandı." + (note ? " " + note : ""));
@@ -502,7 +540,7 @@ const actions = {
       j.history = [...(j.history || []), { status: next, at: now(), by: "clinic", name: userName }];
       message = "prova onaylandı";
     } else if (a.action === "revise") {
-      const next = j.temporary ? "gecici_duzeltme" : "uretim";
+      const next = j.temporary && ["gecici_prova", "gecici_goruldu"].includes(j.status) ? "gecici_duzeltme" : "uretim";
       addNote("Düzeltme istendi: " + (note || "-"));
       j.status = next;
       j.history = [...(j.history || []), { status: next, at: now(), by: "clinic", name: userName }];
@@ -520,7 +558,7 @@ const actions = {
       if (!note) throw new ApiError("Yeniden yapım nedenini yazın.");
       const pick = ["doctor", "patientCode", "type", "shade", "units", "teeth", "impression", "temporary"];
       const copy = Object.fromEntries(pick.filter((k) => j[k] != null).map((k) => [k, j[k]]));
-      const r = { ...copy, labId: j.labId, clinicOrgId: j.clinicOrgId, clinic: j.clinic, source: "clinic", status: "talep", remake: true, remakeFree: true, remakeOf: j.id,
+      const r = { ...copy, labId: j.labId, clinicOrgId: j.clinicOrgId, clinic: j.clinic, source: "clinic", status: "talep", remake: true, remakeOf: j.id,
         remakeReason: note, priority: a.urgent ? "acil" : "", owner: "", assistant: "", notes: "", doctorNotes: "[" + stamp + " · " + (userName || "Klinik") + "] Yeniden yapım (#" + j.id + "): " + note,
         received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: userName }], createdAt: now(), updatedAt: now(), version: 1 };
       await store.insertJob(r);
@@ -529,10 +567,12 @@ const actions = {
       return r;
     } else if (a.action === "cancel") {
       if (j.status !== "talep") throw new ApiError("Laboratuvar kabul ettikten sonra iş iptal edilemez; laboratuvarı arayın.");
-      store.deleteJob(j.id);
-      await purgeFiles(env, j);
+      const del = await store.db.prepare("DELETE FROM jobs WHERE id = ? AND version = ? AND json_extract(data, '$.status') = 'talep'").bind(j.id, j.version).run();
+      if (!del.meta.changes) throw new ApiError("Laboratuvar işi az önce kabul etti; iptal için laboratuvarı arayın.", 409);
+      store.pending.push(store.db.prepare("DELETE FROM notifications WHERE jobId = ?").bind(j.id));
       store.notify(j.labId, null, j.clinic + " talebini geri çekti: " + (j.patientCode || "") + " · " + (j.type || ""));
       await store.commit();
+      await purgeFiles(env, j);
       return null;
     } else throw new ApiError("Bilinmeyen işlem.");
     j.updatedAt = now();
@@ -615,6 +655,7 @@ async function handle(request, env, path) {
     if (user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 403);
     const t = await openSession(env, user.id);
     const org = await store.org(user.orgId);
+    if (!org) throw new ApiError("Hesabın kuruluşu bulunamadı. Laboratuvarla iletişime geçin.", 403);
     return { token: t, state: await stateFor(store, { user, org, token: t }) };
   }
 
@@ -632,7 +673,7 @@ async function handle(request, env, path) {
     return { ...state, __etag: etag };
   }
   if (path === "/api/files/upload" && method === "POST") return uploadFile(request, env, store, me, new URL(request.url));
-  if (path.startsWith("/api/files/") && method === "GET") return downloadFile(env, store, me, decodeURIComponent(path.slice(11)));
+  if (path.startsWith("/api/files/") && method === "GET") return downloadFile(env, store, me, decodeSafe(path.slice(11)));
   const m = /^\/api\/call\/([a-zA-Z]+)$/.exec(path);
   if (m && method === "POST" && Object.hasOwn(actions, m[1])) {
     const a = await readBody(request);

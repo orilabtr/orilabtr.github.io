@@ -22,7 +22,8 @@
     const h = Math.round(m / 60); if (h < 24) return h + " sa önce";
     return new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   };
-  const todayIso = () => new Date().toISOString().slice(0, 10);
+  const localIso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const todayIso = () => localIso(new Date());
 
   try { await Platform.ready(); } catch (error) {
     $("#view").innerHTML = '<div class="callout"><div><strong>Sunucuya ulaşılamadı</strong><p>' + esc(error.message) + '</p></div><button class="primary" type="button" onclick="location.reload()">Yeniden dene</button></div>';
@@ -53,7 +54,7 @@
   };
   const isProva = (j) => ["prova", "gecici_prova", "gecici_goruldu"].includes(j.status);
   const isActive = (j) => !["teslim", "red"].includes(j.status);
-  const tags = (j) => '<span class="job-no">#' + j.id + "</span>" + (j.priority === "acil" ? '<span class="tag-urgent">Acil</span>' : "") + (j.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "") + (j.files?.length ? '<span class="tag-files">' + j.files.length + " dosya</span>" : "");
+  const tags = (j) => '<span class="job-no">#' + j.id + "</span>" + (j.priority === "acil" ? '<span class="tag-urgent">Acil</span>' : "") + (j.remake ? '<span class="tag-remake" role="button" tabindex="0" data-rpt="' + (j.remakeOf || j.id) + '" title="Yeniden yapım' + (j.remakeOf ? " · önceki iş #" + j.remakeOf : "") + '">RPT</span>' : "") + (j.files?.length ? '<span class="tag-files">' + j.files.length + " dosya</span>" : "");
   const badge = (j) => '<span class="badge status-' + esc(j.status) + '">' + esc(stage(j).short) + "</span>";
 
   function toast(msg) {
@@ -70,7 +71,8 @@
     hesap: ["Klinik hesabı", renderAccount]
   };
 
-  function render() {
+  /** force: kullanıcı eylemi (sayfa değişimi, filtre). Arka plan yenilemesi yazılan formu silmez. */
+  function render(force = false) {
     S = Platform.session();
     if (!S) { location.replace("./giris.html"); return; }
     const [title, fn] = pages[page];
@@ -82,7 +84,9 @@
     }
     const active = document.activeElement;
     const keepFocus = $("#view").contains(active) && active.matches("input, textarea, select");
-    if (!(keepFocus && page === "yeni")) { $("#view").innerHTML = fn(); paint($("#view")); }
+    const typed = [...$("#view").querySelectorAll("input:not([type=hidden]):not([type=search]), textarea")].some((i) => i.type === "checkbox" ? false : i.value);
+    const skip = !force && (page === "yeni" || keepFocus || (page === "hesap" && typed));
+    if (!skip) { $("#view").innerHTML = fn(); paint($("#view")); }
     renderBell();
     $("#side-user").innerHTML = '<div class="su-name">' + esc(S.user.name) + '</div><div class="su-org">' + esc(S.org.name) + '</div><a class="su-out" href="./giris.html?cikis=1">' + ico("logout") + "Çıkış yap</a>";
     if (openId) renderDetail();
@@ -134,7 +138,7 @@
     const q = listQuery.toLocaleLowerCase("tr-TR");
     const filters = { aktif: isActive, talep: (j) => j.status === "talep", prova: isProva, teslim: (j) => j.status === "teslim", tum: () => true };
     const all = myJobs();
-    const list = all.filter(filters[listFilter]).filter((j) => !listDoctor || j.doctor === listDoctor).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
+    const list = all.filter(filters[listFilter]).filter((j) => !listDoctor || String(j.doctor || "").trim().toLocaleLowerCase("tr-TR") === listDoctor.toLocaleLowerCase("tr-TR")).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
     const chip = (k, t) => '<button type="button" class="chip" data-filter="' + k + '" aria-pressed="' + (listFilter === k) + '">' + t + " <b>" + all.filter(filters[k]).length + "</b></button>";
     return hero("İşler", "Kliniğinizin gönderdiği ve laboratuvarın kliniğiniz adına kaydettiği tüm işler.") +
       '<section class="panel"><div class="filters wrap-filters"><div class="chips">' + chip("aktif", "Aktif") + chip("talep", "Onay bekleyen") + chip("prova", "Provada") + chip("teslim", "Teslim edilen") + chip("tum", "Tümü") + "</div>" +
@@ -185,7 +189,7 @@
     const labs = Platform.labsOf(orgId);
     if (!labs.length) return hero("Yeni iş gönder", "Hesabınız bir laboratuvara bağlı değil.", false) +
       '<div class="callout">' + ico("lab") + '<div><strong>Laboratuvar bağlantısı yok</strong><p>Lütfen laboratuvarla iletişime geçin.</p></div></div>';
-    const min = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const min = todayIso();
     draftTeeth.clear();
     return hero("Yeni iş gönder", "İş emri laboratuvara anında düşer; kabul edildiğinde bildirim alırsınız.", false) +
       '<form class="panel new-job" id="new-job" novalidate><div class="nj-grid">' +
@@ -198,7 +202,7 @@
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<div class="nj-row"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label></div>' +
       '<fieldset class="seg"><legend>Ölçü</legend><label><input type="radio" name="impression" value="Dijital tarama" checked>Dijital tarama</label><label><input type="radio" name="impression" value="Fiziksel ölçü">Fiziksel ölçü</label></fieldset>' +
-      '<div class="nj-flags"><label class="check-line urgent-line"><input type="checkbox" name="urgent">Acil iş</label><label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label></div></div>' +
+      '<div class="nj-flags"><label class="check-line urgent-line"><input type="checkbox" name="urgent">Acil iş</label><label class="check-line"><input type="checkbox" name="temporary">Geçici protez de istiyorum</label><label class="check-line rpt-line" title="Yeniden yapım"><input type="checkbox" name="remake">RPT</label></div></div>' +
       '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
       '<label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 14-16 veya üst çene"></label>' +
       '<label>Hekim notu<textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label>' +
@@ -217,25 +221,41 @@
     const notes = String(j.doctorNotes || "").split("\n").filter(Boolean);
     const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
       ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)], ["Öncelik", j.priority === "acil" ? "Acil" : ""],
-      ["Yeniden yapım", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
+      ["RPT", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
     let actions = "";
     if (isProva(j)) actions = '<div class="action-box"><h3>Prova sonucunu bildirin</h3><textarea id="act-note" rows="2" maxlength="500" placeholder="Not (düzeltme istiyorsanız ne değişmeli?)"></textarea><div class="side-actions">' +
       '<button type="button" class="primary" data-act="approve">' + ico("check") + 'Provayı onayla</button><button type="button" class="secondary warn" data-act="revise">Düzeltme iste</button></div></div>';
     else if (j.status === "talep") actions = '<div class="action-box"><h3>Laboratuvar onayı bekleniyor</h3><p>Laboratuvar işi kabul edene kadar talebi geri çekebilirsiniz.</p><div class="side-actions"><button type="button" class="secondary warn" data-act="cancel">Talebi geri çek</button></div></div>';
     else if (["hazir", "teslim"].includes(j.status) && !j.clinicReceivedAt) actions = '<div class="action-box"><h3>İşi teslim aldınız mı?</h3><p>Onayınız laboratuvara iletilir.</p><div class="side-actions"><button type="button" class="primary" data-act="received">' + ico("check") + "Teslim aldım</button></div></div>";
     else if (j.clinicReceivedAt) actions = '<p class="ok-line">' + ico("check") + " Teslim alındı · " + Live.dayClock(j.clinicReceivedAt) + "</p>";
-    if (j.status === "teslim") actions += '<details class="action-box remake-box"><summary>Yeniden yapım iste</summary><p>Uymayan veya sorunlu iş için laboratuvara yeni bir iş olarak iletilir.</p>' +
+    if (j.status === "teslim") actions += '<details class="action-box remake-box"><summary title="Yeniden yapım">RPT</summary><p>Uymayan veya sorunlu iş için laboratuvara yeni bir iş olarak iletilir.</p>' +
       '<textarea id="remake-note" rows="2" maxlength="500" placeholder="Neden? Örn. Kontakt açık, renk uymadı"></textarea><label class="check-line"><input type="checkbox" id="remake-urgent">Acil</label>' +
-      '<div class="side-actions"><button type="button" class="secondary warn" data-act="remake">Yeniden yapım iste</button></div></details>';
+      '<div class="side-actions"><button type="button" class="secondary warn" data-act="remake">RPT gönder</button></div></details>';
+    const wasOpen = !!$("#detail-body .remake-box")?.open;
+    const draft = { remake: $("#remake-note")?.value || "", act: $("#act-note")?.value || "", thread: $("#thread-input")?.value || "" };
     $("#detail-body").innerHTML = Live.widget(j) + Live.timeline(j) + actions +
       '<dl class="kv detail-kv">' + info.map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
       Files.panel(j) +
       '<h3 class="sub-title">Notlar</h3><ul class="thread">' + (notes.map((n) => "<li>" + esc(n) + "</li>").join("") || '<li class="muted">Henüz not yok.</li>') + "</ul>" +
       '<form class="thread-form" id="thread-form"><label class="sr-only" for="thread-input">Laboratuvara not</label><input id="thread-input" maxlength="300" placeholder="Laboratuvara not yazın…" autocomplete="off"><button class="secondary" type="submit">' + ico("send") + "Gönder</button></form>";
+    if (wasOpen && $("#detail-body .remake-box")) $("#detail-body .remake-box").open = true;
+    if ($("#remake-note")) $("#remake-note").value = draft.remake;
+    if ($("#act-note")) $("#act-note").value = draft.act;
+    if ($("#thread-input")) $("#thread-input").value = draft.thread;
     paint(dlg);
     Files.hydrate(dlg);
     Live.tick(dlg);
   }
+  /* RPT etiketi: önceki (asıl) işin ayrıntısını açar */
+  const openRpt = (e) => {
+    const tag = e.target.closest?.("[data-rpt]");
+    if (!tag || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = Number(tag.dataset.rpt);
+    if (Platform.job(id)) openDetail(id);
+  };
+  document.addEventListener("click", openRpt, true);
+  document.addEventListener("keydown", openRpt, true);
   function openDetail(id) {
     openId = Number(id);
     renderDetail();
@@ -267,7 +287,7 @@
     const h = location.hash.slice(1);
     page = pages[h] ? h : "ozet";
     setMenu(false);
-    render();
+    render(true);
     $("#view").focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -281,7 +301,8 @@
     if (!el) return;
     if (el.dataset.note) Platform.markRead(orgId, el.dataset.note);
     if (el.dataset.open) { $("#bell-panel").hidden = true; $("#bell").setAttribute("aria-expanded", "false"); openDetail(el.dataset.open); }
-    if (el.dataset.filter) { listFilter = el.dataset.filter; render(); }
+    if (el.dataset.filter) { listFilter = el.dataset.filter; render(true); }
+    if (el.closest(".side-nav a, .brand")) setMenu(false);
     if (el.matches("[data-close-detail]")) $("#detail").close();
     if (el.id === "read-all" || el.id === "read-all-2") Platform.markRead(orgId);
     if (el.dataset.doctorRemove != null) {
@@ -294,18 +315,18 @@
       el.setAttribute("aria-pressed", String(draftTeeth.has(t)));
       const f = $("#new-job").elements;
       f.teeth.value = compactTeeth(draftTeeth);
-      if (draftTeeth.size) f.units.value = draftTeeth.size;
+      f.units.value = draftTeeth.size || "";
     }
     if (el.dataset.act) {
       const action = el.dataset.act;
       const note = (action === "remake" ? $("#remake-note")?.value : $("#act-note")?.value)?.trim() || "";
-      if (action === "remake" && !note) { $("#remake-note").focus(); toast("Lütfen yeniden yapım nedenini yazın."); return; }
+      if (action === "remake" && !note) { $("#remake-note").focus(); toast("Lütfen RPT nedenini yazın."); return; }
       if (action === "revise" && !note) { $("#act-note").focus(); toast("Lütfen neyin düzeltilmesini istediğinizi yazın."); return; }
       if (action === "cancel" && !confirm("Talep geri çekilsin mi?")) return;
       el.disabled = true;
       try {
         const res = await Platform.clinicAction(orgId, openId, action, note, S.user.name, action === "remake" ? { urgent: !!$("#remake-urgent")?.checked } : {});
-        if (action === "remake") { toast("Yeniden yapım talebi laboratuvara iletildi."); if (res) setTimeout(() => openDetail(res.id), 50); return; }
+        if (action === "remake") { toast("RPT laboratuvara iletildi."); if (res) setTimeout(() => openDetail(res.id), 50); return; }
         toast({ approve: "Prova onayı laboratuvara iletildi.", revise: "Düzeltme talebi laboratuvara iletildi.", cancel: "Talep geri çekildi.", received: "Teslim onayınız iletildi." }[action]);
         if (!res) $("#detail").close();
       } catch (err) { toast(err.message); } finally { el.disabled = false; }
@@ -323,7 +344,7 @@
   $("#menu-toggle").addEventListener("click", () => setMenu($("#nav-overlay").hidden));
   $("#nav-overlay").addEventListener("click", () => setMenu(false));
   document.addEventListener("change", (e) => {
-    if (e.target.id === "list-doctor") { listDoctor = e.target.value; render(); }
+    if (e.target.id === "list-doctor") { listDoctor = e.target.value; render(true); }
     if (e.target.id === "nj-files") {
       const n = e.target.files.length;
       $("#nj-files-info").textContent = n ? n + " dosya seçildi: " + [...e.target.files].map((x) => x.name).join(", ") : "STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB";
@@ -335,7 +356,7 @@
     }
   });
   document.addEventListener("input", (e) => {
-    if (e.target.id === "list-search") { listQuery = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#list-search"); i.focus(); i.setSelectionRange(pos, pos); }
+    if (e.target.id === "list-search") { listQuery = e.target.value; const pos = e.target.selectionStart; render(true); const i = $("#list-search"); i.focus(); i.setSelectionRange(pos, pos); }
   });
   document.addEventListener("submit", async (e) => {
     const form = e.target;
@@ -350,13 +371,15 @@
       const type = f.type.value === "__other" ? f.otherType.value.trim().replace(/\s+/g, " ") : f.type.value;
       if (!type) return fail(f.otherType, "Yapılacak işi yazın.");
       if (!f.due.value) return fail(f.due, "İstenen teslim tarihini seçin.");
+      if (f.due.value < todayIso()) return fail(f.due, "Teslim tarihi geçmiş bir gün olamaz.");
+      if (f.trial.value && f.trial.value > f.due.value) return fail(f.trial, "Prova tarihi teslim tarihinden sonra olamaz.");
       const submit = form.querySelector('[type="submit"]');
       if (submit) submit.disabled = true;
       let job;
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
           doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || null,
-          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
+          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
       draftTeeth.clear();

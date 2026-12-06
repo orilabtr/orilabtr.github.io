@@ -98,6 +98,7 @@ function extendStatuses(list) {
 let labSession = null;
 let demoSynced = false;
 async function demoReady() {
+  if (labSession && Platform.session()) return labSession; // oturum kurulduysa her çağrıda tam veri indirme
   await Platform.ready();
   labSession = Platform.session();
   if (!labSession || labSession.user.role !== "lab") {
@@ -184,10 +185,18 @@ const fx = (name, cls = "") => '<span data-icon="' + name + '" class="' + cls + 
 const fxSvg = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (fxIcons[name] || icons[name] || "") + "</svg>";
 const allTypes = () => [...new Set([...types, ...Object.keys(S().prices), ...jobs.map((job) => job.type).filter(Boolean)])];
 /** Teslim tarihi: aşama geçmişindeki son "teslim" kaydı (yoksa son güncelleme) */
+const deliveredMemo = new Map();
+const istanbulDay = (iso) => { const d = new Date(iso); if (isNaN(d)) return String(iso || "").slice(0, 10); const p = Object.fromEntries(localDate.formatToParts(d).map(({ type, value }) => [type, value])); return p.year + "-" + p.month + "-" + p.day; };
 const deliveredDate = (job) => {
-  const hist = Platform.job(job.id)?.history || job.history || [];
-  for (let i = hist.length - 1; i >= 0; i--) if (hist[i].status === "teslim") return String(hist[i].at).slice(0, 10);
-  return (job.updatedAt || "").slice(0, 10);
+  const memoKey = job.id + ":" + job.version;
+  if (deliveredMemo.has(memoKey)) return deliveredMemo.get(memoKey);
+  const hist = job.history || Platform.job(job.id)?.history || [];
+  let out = "";
+  for (let i = hist.length - 1; i >= 0; i--) if (hist[i].status === "teslim") { out = istanbulDay(hist[i].at); break; }
+  if (!out) out = job.updatedAt ? istanbulDay(job.updatedAt) : "";
+  if (deliveredMemo.size > 20000) deliveredMemo.clear();
+  deliveredMemo.set(memoKey, out);
+  return out;
 };
 const num = (value) => { const n = Number(String(value).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
@@ -200,9 +209,6 @@ function unitPrice(clinic, type) {
   return null;
 }
 function jobAmount(job) {
-  if (job.remake && job.remakeFree !== false) return 0; // ücretsiz yeniden yapım
-  const override = S().jobPrices[job.id];
-  if (override != null && override !== "") return Number(override);
   const unit = unitPrice(job.clinic, job.type);
   if (!unit) return null;
   const discount = unit.special ? 0 : Number(S().clinics[clinicKey(job.clinic)]?.discount || 0);
@@ -280,7 +286,7 @@ async function quickUpdateJob(job, patch) {
   for (const field of jobFields) data[field] = job[field] ?? "";
   data.units = job.units ?? null;
   Object.assign(data, patch);
-  data.temporary = !!(job.temporary || temporaryStages.has(data.status));
+  data.temporary = !!hasTemporary({ ...job, ...data });
   data.version = job.version;
   mutationPending = true;
   try {
@@ -390,6 +396,7 @@ function bindBoard() {
     if (!column) return;
     event.preventDefault();
     column.classList.remove("drop-target");
+    if (mutationPending) return;
     const job = jobs.find((entry) => entry.id === Number(event.dataTransfer.getData("text/plain")));
     const target = boardColumns.find((col) => col.key === column.dataset.column);
     if (!job || !target || target.match.includes(job.status)) return;
@@ -503,9 +510,9 @@ function renderLedgerPage() {
       '</button><button type="button" class="icon-button" data-pay-for="' + escapeHtml(clinic.name) + '" title="Tahsilat ekle" aria-label="' + escapeHtml(clinic.name) + ' için tahsilat ekle">' + fxSvg("wallet") + "</button></td></tr>").join("") +
     "</tbody></table>" + (list.length ? "" : '<div class="table-empty">' + fx("wallet", "empty-icon mint") + "<strong>Henüz cari hareket yok</strong><p>Teslim edilen işler ve tahsilatlar burada görünür.</p></div>") + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Son tahsilatlar</h2><p>Son 30 kayıt</p></div></div><ul class="plain-list pad">' +
-    (payments.map((payment) => '<li class="pay-row"><span class="date-tile"><strong>' + asDate(payment.date).getUTCDate() + "</strong><small>" + shortMonth.format(asDate(payment.date)) + '</small></span><span class="deadline-copy"><span class="cell-main">' + escapeHtml(payment.clinic) +
+    (payments.filter((payment) => !isNaN(asDate(payment.date))).map((payment) => '<li class="pay-row"><span class="date-tile"><strong>' + asDate(payment.date).getUTCDate() + "</strong><small>" + shortMonth.format(asDate(payment.date)) + '</small></span><span class="deadline-copy"><span class="cell-main">' + escapeHtml(payment.clinic) +
       '</span><span class="cell-sub">' + escapeHtml(payment.method + (payment.note ? " · " + payment.note : "")) + '</span></span><b class="text-ok">' + fmtMoney(Number(payment.amount)) +
-      '</b><button type="button" class="icon-button ghost" data-pay-delete="' + payment.id + '" aria-label="Tahsilatı sil">' + fxSvg("trash") + "</button></li>").join("") || '<li class="small-empty">Henüz tahsilat yok.</li>') +
+      '</b><button type="button" class="icon-button ghost" data-pay-delete="' + escapeHtml(payment.id) + '" aria-label="Tahsilatı sil">' + fxSvg("trash") + "</button></li>").join("") || '<li class="small-empty">Henüz tahsilat yok.</li>') +
     "</ul></section></div>";
 }
 function stat(label, value, hint, glyph, color) {
@@ -605,7 +612,7 @@ function qualityRows(delivered, received, keyFn, remakeKeyFn) {
 function qualityTable(title, hint, rows) {
   const cell = (v, bad) => '<td class="num' + (bad ? " q-bad" : "") + '">' + v + "</td>";
   return '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>' + title + "</h2><p>" + hint + "</p></div></div>" +
-    (rows.length ? '<div class="table-wrap"><table class="q-table"><thead><tr><th></th><th class="num">Teslim</th><th class="num">Zamanında</th><th class="num">Ort. süre</th><th class="num">Yeniden yapım</th></tr></thead><tbody>' +
+    (rows.length ? '<div class="table-wrap"><table class="q-table"><thead><tr><th></th><th class="num">Teslim</th><th class="num">Zamanında</th><th class="num">Ort. süre</th><th class="num">RPT</th></tr></thead><tbody>' +
       rows.map((r) => { const ot = pct(r.onTime, r.dated); const rr = pct(r.remakes, r.jobs + r.remakes); const avg = r.days.length ? r.days.reduce((a, b) => a + b, 0) / r.days.length : null;
         return "<tr><th>" + escapeHtml(r.label) + "</th>" + cell(r.done) + cell(ot == null ? "—" : "%" + ot, ot != null && ot < 80) + cell(fmtDays(avg)) +
           cell(r.remakes ? r.remakes + " · %" + rr : "0", rr != null && rr >= 10) + "</tr>"; }).join("") + "</tbody></table></div>"
@@ -622,7 +629,11 @@ function workloadPanel() {
     if (openStatus(job)) { const r = row(job.owner); r.active++; if (job.due && job.due < today) r.late++; if (isUrgent(job)) r.urgent++; }
     else if (job.status === "teslim") {
       const d = deliveredDate(job);
-      if (d >= monthStart) { const r = row(job.owner); r.month++; r.monthUnits += job.units || 1; if (d >= weekStart) { r.week++; r.weekUnits += job.units || 1; } }
+      if (d >= weekStart || d >= monthStart) {
+        const r = row(job.owner);
+        if (d >= monthStart) { r.month++; r.monthUnits += job.units || 1; }
+        if (d >= weekStart) { r.week++; r.weekUnits += job.units || 1; }
+      }
     }
   }
   const rows = [...map.values()].sort((a, b) => (a.name === "Atanmamış") - (b.name === "Atanmamış") || b.active - a.active || b.month - a.month);
@@ -667,10 +678,10 @@ function renderReports() {
     stat("Teslim edilen", String(delivered.length), units + " üye / adet", "circled", "blue") +
     stat("Ciro", fmtMoney(revenue), "Teslim edilen işlerin tutarı", "wallet", "amber") +
     stat("Zamanında teslim", onTimeRate == null ? "—" : "%" + onTimeRate, "Ortalama üretim " + fmtDays(avg), "clock", "purple") +
-    stat("Yeniden yapım", remakeRate == null ? "—" : "%" + remakeRate, remakeCount + " iş · " + label.toLocaleLowerCase("tr-TR"), "circled", "amber") + "</div>" +
+    stat("RPT oranı", remakeRate == null ? "—" : "%" + remakeRate, remakeCount + " iş · " + label.toLocaleLowerCase("tr-TR"), "circled", "amber") + "</div>" +
     '<div class="report-grid">' +
-    qualityTable("Teslim ve kalite · kliniğe göre", label + " · zamanında teslim, üretim süresi, yeniden yapım", qualityRows(delivered, received, (job) => job.clinic, (job) => job.clinic)) +
-    qualityTable("Teslim ve kalite · teknisyene göre", label + " · yeniden yapım önceki işin teknisyenine yazılır", qualityRows(delivered, received, (job) => job.owner, remakeOwner)) +
+    qualityTable("Teslim ve kalite · kliniğe göre", label + " · zamanında teslim, üretim süresi, RPT", qualityRows(delivered, received, (job) => job.clinic, (job) => job.clinic)) +
+    qualityTable("Teslim ve kalite · teknisyene göre", label + " · RPT önceki işin teknisyenine yazılır", qualityRows(delivered, received, (job) => job.owner, remakeOwner)) +
     workloadPanel() +
     '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
@@ -733,6 +744,7 @@ function openSideDialog(title, body, onSubmit, onDelete = null, submitLabel = "K
   if (dlg.open) dlg.close();
   if ($("#job-dialog").open) $("#job-dialog").close();
   $("#side-title").textContent = title;
+  dlg.dataset.title = title;
   $("#side-body").innerHTML = body;
   $("#side-error").hidden = true;
   $("#side-delete").hidden = !onDelete;
@@ -862,7 +874,7 @@ function printJob(job) {
   const amount = jobAmount(job);
   const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
-    ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["Yeniden yapım", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
+    ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["RPT", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);
   printHtml(printHeader("İş Emri No: " + job.id) + '<table class="p-table">' + rows.map(([k, v]) => "<tr><th>" + k + "</th><td>" + escapeHtml(v) + "</td></tr>").join("") + "</table>" +
     '<h3>Diş şeması</h3><div class="p-chart">' + chart + "</div>" +
@@ -871,6 +883,7 @@ function printJob(job) {
     '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div>');
 }
 /* ---------- Toplu teslim ve teslim irsaliyesi ---------- */
+let bulkRunning = false;
 function openBulkDeliver() {
   const ready = jobs.filter((job) => job.status === "hazir").sort((a, b) => (a.clinic || "").localeCompare(b.clinic || "", "tr") || a.id - b.id);
   if (!ready.length) return notify("Teslime hazır iş yok.");
@@ -884,11 +897,16 @@ function openBulkDeliver() {
     const ids = [...document.querySelectorAll('#side-body input[name="job"]:checked')].map((el) => Number(el.value));
     if (!ids.length) return "En az bir iş seçin.";
     const print = document.querySelector('#side-body input[name="print"]').checked;
+    if (bulkRunning) return "pending";
+    bulkRunning = true;
+    const dlg = $("#side-dialog");
+    for (const b of dlg.querySelectorAll("button[type=submit], .primary")) b.disabled = true;
     (async () => {
       const done = [];
-      for (const id of ids) { const job = jobs.find((j) => j.id === id); if (job) { const saved = await quickUpdateJob(job, { status: "teslim" }); if (saved) done.push(saved); } }
-      mutationPending = false;
-      $("#side-dialog").close();
+      try {
+        for (const id of ids) { const job = jobs.find((j) => j.id === id); if (job) { const saved = await quickUpdateJob(job, { status: "teslim" }); if (saved) done.push(saved); } mutationPending = true; }
+      } finally { mutationPending = false; bulkRunning = false; for (const b of dlg.querySelectorAll("button")) b.disabled = false; }
+      if (dlg.open && dlg.dataset.title === "Toplu teslim") dlg.close();
       notify(done.length + " iş teslim edildi.");
       render();
       if (print && done.length) printDelivery(done);
@@ -1122,6 +1140,9 @@ function initFeatures() {
 Files.bind({
   notify: (msg) => notify(msg),
   afterChange: (id) => {
+    // Listedeki kaydı da güncelle (sürüm ve dosya sayısı); aksi halde sonraki açılışta yanlış "güncellendi" uyarısı çıkar
+    const latest = Platform.job(Number(id));
+    if (latest) { jobs = jobs.map((j) => j.id === latest.id ? toApiJob(latest) : j); jobsTag = ""; }
     if (!$("#job-dialog").open || Number(id) !== editId) return;
     // Dosya eklemek/silmek işin sürümünü artırır; form kaydı çakışma vermesin
     const fresh = Platform.job(Number(id));

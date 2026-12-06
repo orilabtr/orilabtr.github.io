@@ -90,7 +90,7 @@ const monthFormat = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "num
 const shortMonth = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" });
 const timeFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" });
 const asDate = (date) => new Date(date + "T12:00:00Z");
-const displayDate = (date) => date ? shortDate.format(asDate(date)) : "—";
+const displayDate = (date) => { if (!date) return "—"; const d = asDate(date); return isNaN(d) ? "—" : shortDate.format(d); };
 const dateOnly = (date) => date.toISOString().slice(0, 10);
 const openStatus = (job) => job.status !== "teslim";
 const hasTemporary = (job) => job.temporary || temporaryStages.has(job.status) || temporaryTypes.has(job.type);
@@ -131,7 +131,9 @@ const controls = form.elements;
 const isUrgent = (job) => job.priority === "acil";
 const sortActive = (a, b) => (isUrgent(b) - isUrgent(a)) || (a.due || "9999").localeCompare(b.due || "9999") || b.id - a.id;
 /** İş no ve acil / yeniden yapım etiketleri (liste, pano, klinik ortak) */
-const jobTags = (job) => '<span class="job-no">#' + job.id + "</span>" + (isUrgent(job) ? '<span class="tag-urgent">Acil</span>' : "") + (job.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "") + (job.files?.length ? '<span class="tag-files">' + job.files.length + " dosya</span>" : "");
+/** Yeniden yapım etiketi: "RPT"; tıklanınca önceki iş açılır */
+const rptTag = (job) => '<span class="tag-remake" role="button" tabindex="0" data-rpt="' + (job.remakeOf || job.id) + '" title="Yeniden yapım' + (job.remakeOf ? " · önceki iş #" + job.remakeOf : "") + '">RPT</span>';
+const jobTags = (job) => '<span class="job-no">#' + job.id + "</span>" + (isUrgent(job) ? '<span class="tag-urgent">Acil</span>' : "") + (job.remake ? rptTag(job) : "") + (job.files?.length ? '<span class="tag-files">' + job.files.length + " dosya</span>" : "");
 const sortTemporary = (a, b) => (a.trial || "9999").localeCompare(b.trial || "9999") || sortActive(a, b);
 
 async function api(path, options = {}) {
@@ -614,7 +616,6 @@ async function saveJob(event) {
   data.temporary = hasTemporary({ temporary: controls.temporary.checked, status: data.status, type: data.type });
   data.priority = controls.urgent.checked ? "acil" : "";
   data.remake = controls.remake.checked;
-  data.remakeFree = controls.remake.checked;
   delete data.urgent;
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;
@@ -844,3 +845,17 @@ window.addEventListener("focus", () => { if (!mutationPending) refresh(true); })
 setInterval(() => { if (!document.hidden && !mutationPending) refresh(true); }, 45000);
 updatePage();
 refresh();
+
+/* RPT etiketine tıklayınca önceki (asıl) iş açılır; satırın kendi tıklamasını engeller */
+function openRpt(e) {
+  const tag = e.target.closest?.("[data-rpt]");
+  if (!tag || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = Number(tag.dataset.rpt);
+  if (dialog.open) return;
+  const own = Number(tag.closest("[data-job]")?.dataset.job);
+  const target = jobs.some((j) => j.id === id) ? id : own;
+  if (target) openJob(target, tag);
+}
+document.addEventListener("click", openRpt, true);
+document.addEventListener("keydown", openRpt, true);
