@@ -40,6 +40,7 @@ const localStore = {
     this.data.settings = Object.assign({ labName: "Orilab", labPhone: "", labAddress: "", labTax: "", waTemplate: "" }, this.data.settings);
   },
   syncedAt: "",
+  base: null, // son eşitlenen sunucu kopyası (iki cihaz aynı anda kaydederse birleştirmek için)
   uploadTimer: null,
   uploading: false,
   save() {
@@ -54,10 +55,24 @@ const localStore = {
   },
   async upload() {
     try {
-      const res = await Platform.saveLabData(this.data);
-      this.syncedAt = res.updatedAt;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await Platform.saveLabData(this.data, this.syncedAt || null);
+        if (!res.conflict) {
+          this.syncedAt = res.updatedAt;
+          this.base = clone(this.data);
+          return;
+        }
+        // Başka bir cihaz bu arada kaydetmiş: onun değişiklikleriyle bizimkini birleştir, sonra tekrar dene
+        this.data = mergeLabData(this.base || {}, this.data, res.data || {});
+        this.base = clone(res.data || {});
+        this.syncedAt = res.updatedAt;
+        try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { /* */ }
+      }
+      notify("Laboratuvar verisi şu an kaydedilemedi; birazdan tekrar denenecek.");
+      setTimeout(() => this.save(), 5000);
     } catch (error) {
       notify("Laboratuvar verisi sunucuya kaydedilemedi: " + error.message);
+      setTimeout(() => this.save(), 15000); // bağlantı gelince tekrar dene; veri kaybolmasın
     } finally { this.uploading = false; }
   },
   /** Sunucudaki kopyayı alır; sunucuda hiç yoksa bu tarayıcıdaki eski veriyi yükler. */
@@ -65,12 +80,17 @@ const localStore = {
     const remote = Platform.labData();
     if (remote && remote.updatedAt !== this.syncedAt && !this.uploading) {
       const keep = this.data.settings;
-      localStorage.setItem(this.key, JSON.stringify(remote.data));
+      // Bu cihazda henüz gönderilmemiş değişiklik varsa kaybolmasın: birleştir
+      const merged = this.base ? mergeLabData(this.base, this.data, remote.data) : remote.data;
+      localStorage.setItem(this.key, JSON.stringify(merged));
       this.load();
       if (!remote.data.settings) this.data.settings = keep;
       this.syncedAt = remote.updatedAt;
+      this.base = clone(remote.data);
+      if (this.base && JSON.stringify(merged) !== JSON.stringify(remote.data)) this.save();
       return true;
     }
+    if (remote && !this.base) this.base = clone(remote.data);
     if (!remote && !this.uploading) {
       const d = this.data;
       const hasLocal = Object.keys(d.prices).length || Object.keys(d.clinics).length || d.payments.length || Object.keys(d.jobPrices).length || Object.keys(d.clinicPrices).length;
@@ -79,6 +99,28 @@ const localStore = {
     return false;
   }
 };
+const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
+/** Üç yönlü birleştirme: ortak taban, bu cihaz ve sunucu. Her iki tarafın değişikliği korunur;
+    aynı kayıt iki yerde değiştiyse bu cihazdaki geçerli olur. Tahsilatlar kimliklerine göre birleşir. */
+function mergeLabData(base, local, remote) {
+  const out = clone(remote) || {};
+  const mergeMap = (b = {}, l = {}, r = {}) => {
+    const res = { ...r };
+    for (const k of new Set([...Object.keys(b), ...Object.keys(l)])) {
+      const changed = JSON.stringify(b[k]) !== JSON.stringify(l[k]);
+      if (!changed) continue;
+      if (l[k] === undefined) delete res[k];
+      else if (l[k] && typeof l[k] === "object" && !Array.isArray(l[k]) && r[k] && typeof r[k] === "object") res[k] = mergeMap(b[k] || {}, l[k], r[k]);
+      else res[k] = l[k];
+    }
+    return res;
+  };
+  for (const key of ["prices", "clinicPrices", "clinics", "jobPrices", "settings"]) out[key] = mergeMap((base || {})[key], (local || {})[key], (remote || {})[key]);
+  const byId = (list) => Object.fromEntries((Array.isArray(list) ? list : []).filter((p) => p && p.id).map((p) => [p.id, p]));
+  const pays = mergeMap(byId(base?.payments), byId(local?.payments), byId(remote?.payments));
+  out.payments = Object.values(pays).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return out;
+}
 localStore.load();
 const S = () => localStore.data;
 
@@ -713,7 +755,29 @@ function renderReports() {
 }
 
 /* ---------- Ayarlar ---------- */
+async function loadBackups() {
+  const box = $("#backup-list");
+  if (!box) return;
+  try {
+    const list = await Platform.backups();
+    if (!$("#backup-list")) return;
+    $("#backup-list").innerHTML = list.length ? list.slice(0, 10).map((b) => '<li class="backup-row"><span><b>' + escapeHtml(displayDate(b.day)) + "</b><small>" + b.jobs + " iş · " + Platform.fileSize(b.size) + "</small></span>" +
+      (labSession?.user?.admin ? '<button type="button" class="text-button" data-backup-dl="' + escapeHtml(b.day) + '">İndir</button>' : "") + "</li>").join("") +
+      (list.length > 10 ? '<li class="small-empty">+' + (list.length - 10) + " eski yedek</li>" : "")
+      : '<li class="small-empty">İlk otomatik yedek bu gece alınacak.</li>';
+  } catch (e) { if ($("#backup-list")) $("#backup-list").innerHTML = '<li class="small-empty">Yedek listesi alınamadı.</li>'; }
+}
+document.addEventListener("click", async (e) => {
+  const dl = e.target.closest("[data-backup-dl]");
+  if (dl) { dl.disabled = true; try { await Platform.downloadBackup(dl.dataset.backupDl); } catch (err) { notify(err.message); } dl.disabled = false; return; }
+  if (e.target.closest("#backup-now")) {
+    const btn = e.target.closest("#backup-now"); btn.disabled = true;
+    try { const r = await Platform.backupNow(); notify("Yedek alındı: " + r.jobs + " iş."); loadBackups(); } catch (err) { notify(err.message); }
+    btn.disabled = false;
+  }
+});
 function renderSettings() {
+  setTimeout(loadBackups, 0);
   const s = S().settings;
   const counts = { payments: S().payments.length, clinics: Object.keys(S().clinics).length, prices: Object.keys(S().prices).length };
   return '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
@@ -724,7 +788,10 @@ function renderSettings() {
     '<label>WhatsApp mesaj şablonu<textarea name="waTemplate" rows="3" maxlength="400" placeholder="Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}. Teslim: {teslim}. {lab}">' + escapeHtml(s.waTemplate) + "</textarea>" +
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Yerel veriler</h2><p>Fiyatlar, klinik kartları ve tahsilatlar sunucuda saklanır; tüm cihazlarda aynıdır. İsterseniz yedek alın.</p></div></div>' +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Otomatik sunucu yedekleri</h2><p>Tüm veriler sunucuda saklanır ve her gece 03:00’te otomatik yedeklenir. Son 30 günün yedeği tutulur.</p></div></div>' +
+    '<div class="pad form-stack"><ul class="plain-list backup-list" id="backup-list"><li class="small-empty">Yükleniyor…</li></ul>' +
+    (labSession?.user?.admin ? '<div class="side-actions"><button type="button" class="secondary" id="backup-now">' + svg("download") + "Şimdi yedekle</button></div>" : '<p class="field-hint">Yedekleri yönetici hesabı indirebilir.</p>') + "</div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat, cari ve tahsilat verileri</h2><p>Sunucuda saklanır, tüm cihazlarda aynıdır. İki cihaz aynı anda kaydederse ikisinin değişikliği de korunur.</p></div></div>' +
     '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Klinik kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
     '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Yerel yedeği indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
     "</div></section>" +

@@ -255,6 +255,18 @@ const Platform = (() => {
   }
   const deleteFile = (jobId, key) => call("deleteFile", { jobId, key });
   const fileUsage = () => call("fileUsage", {});
+  /* --- Sunucu yedekleri (her gece otomatik) --- */
+  const backups = () => call("backups", {});
+  const backupNow = () => call("backupNow", {});
+  async function downloadBackup(day) {
+    const t = getToken();
+    const res = await fetch(API + "/api/backups/" + encodeURIComponent(day), { headers: t ? { Authorization: "Bearer " + t } : {} });
+    if (!res.ok) { let d = null; try { d = await res.json(); } catch { /* yok */ } throw new Error(d?.error || "Yedek indirilemedi."); }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = "orilab-sunucu-yedek-" + day + ".json"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
   const isImage = (f) => /^image\/(jpeg|png|webp|gif)$/i.test(f.type || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "");
   const fileSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
@@ -317,7 +329,7 @@ const Platform = (() => {
   const deleteAccount = (actor, userId) => call("deleteAccount", { userId });
   const importJobs = (actor, jobs) => call("importJobs", { jobs });
   const labData = () => (state && state.labData) || null;
-  const saveLabData = (data) => call("saveLabData", { data });
+  const saveLabData = (data, base) => call("saveLabData", { data, base });
   const setDoctors = (orgId, doctors) => call("setDoctors", { orgId, doctors });
   function markRead(orgId, id = null) {
     // Arayüz hemen güncellensin; sunucu arkadan onaylar
@@ -351,7 +363,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, downloadBackup, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

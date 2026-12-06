@@ -228,6 +228,46 @@ async function downloadFile(env, store, me, key) {
     "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(meta.name), "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }
 
+/* ---------- Günlük otomatik yedek ----------
+   Her gece işler, hesaplar, klinikler ve laboratuvar verisi (fiyat, cari, tahsilat) sıkıştırılıp
+   ayrı veritabanına (orilab-files) yazılır. Son 30 gün saklanır. */
+const BACKUP_DAYS = 30;
+async function dailyBackup(env) {
+  if (!env.FILESDB) throw new ApiError("Yedek deposu açık değil.", 503);
+  const tables = {};
+  for (const t of ["orgs", "users", "jobs", "lab_data", "meta"]) tables[t] = (await env.DB.prepare("SELECT * FROM " + t).all()).results;
+  const json = JSON.stringify({ app: "orilab", version: 1, createdAt: now(), tables });
+  const gz = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // İstanbul günü
+  const parts = Math.max(1, Math.ceil(gz.length / CHUNK));
+  const oldest = new Date(Date.now() - BACKUP_DAYS * 864e5).toISOString().slice(0, 10);
+  const f = env.FILESDB;
+  const stmts = [f.prepare("DELETE FROM backup_chunks WHERE day = ?").bind(day)];
+  for (let i = 0; i < parts; i++) stmts.push(f.prepare("INSERT INTO backup_chunks (day, idx, data) VALUES (?, ?, ?)").bind(day, i, gz.subarray(i * CHUNK, (i + 1) * CHUNK)));
+  stmts.push(f.prepare("INSERT OR REPLACE INTO backups (day, createdAt, size, jobs, chunks) VALUES (?, ?, ?, ?, ?)").bind(day, now(), gz.length, tables.jobs.length, parts));
+  stmts.push(f.prepare("DELETE FROM backup_chunks WHERE day < ?").bind(oldest));
+  stmts.push(f.prepare("DELETE FROM backups WHERE day < ?").bind(oldest));
+  await f.batch(stmts);
+  return { day, size: gz.length, jobs: tables.jobs.length };
+}
+async function downloadBackup(env, me, day) {
+  requireLab(me);
+  if (!me.user.admin) throw new ApiError("Yedeği yalnızca yönetici indirebilir.", 403);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !env.FILESDB) throw new ApiError("Yedek bulunamadı.", 404);
+  const meta = await env.FILESDB.prepare("SELECT chunks FROM backups WHERE day = ?").bind(day).first();
+  if (!meta) throw new ApiError("Yedek bulunamadı.", 404);
+  let idx = 0;
+  const body = new ReadableStream({
+    async pull(ctrl) {
+      if (idx >= meta.chunks) return ctrl.close();
+      const row = await env.FILESDB.prepare("SELECT data FROM backup_chunks WHERE day = ? AND idx = ?").bind(day, idx++).first();
+      if (!row) return ctrl.close();
+      ctrl.enqueue(new Uint8Array(row.data));
+    }
+  }).pipeThrough(new DecompressionStream("gzip"));
+  return new Response(body, { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": "attachment; filename=orilab-sunucu-yedek-" + day + ".json", "Cache-Control": "no-store" } });
+}
+
 const JOB_FIELDS = { clinic: 100, doctor: 80, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
   material: 80, implant: 120, priority: 20, price: 20, priceNote: 200, impression: 40, files: 400, deliveryNote: 400, invoiceNo: 40, paid: 20 };
 
@@ -422,6 +462,16 @@ const actions = {
     if (env.FILESDB && ownKey(j, a.key)) await storeDelete(env, a.key);
     return true;
   },
+  async backups(store, me, a, env) {
+    requireLab(me);
+    if (!env.FILESDB) return [];
+    return (await env.FILESDB.prepare("SELECT day, createdAt, size, jobs FROM backups ORDER BY day DESC LIMIT 40").all()).results;
+  },
+  async backupNow(store, me, a, env) {
+    requireLab(me);
+    if (!me.user.admin) throw new ApiError("Bu işlem için yönetici hesabı gerekir.", 403);
+    return dailyBackup(env);
+  },
   async fileUsage(store, me, a, env) {
     requireLab(me);
     const r = env.FILESDB ? await env.FILESDB.prepare("SELECT COALESCE(SUM(stored), 0) AS used, COUNT(*) AS files FROM file_meta").first() : null;
@@ -444,8 +494,17 @@ const actions = {
     const raw = JSON.stringify(a.data);
     if (raw.length > 500000) throw new ApiError("Laboratuvar verisi çok büyük.", 413);
     const updatedAt = now();
-    store.pending.push(store.db.prepare("INSERT INTO lab_data (labId, data, updatedAt) VALUES (?, ?, ?) ON CONFLICT(labId) DO UPDATE SET data = excluded.data, updatedAt = excluded.updatedAt")
-      .bind(me.org.id, raw, updatedAt));
+    // Başka cihaz bu arada kaydettiyse üzerine yazma: güncel kopyayı döndür, istemci birleştirsin
+    const cur = await store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(me.org.id).first();
+    if (cur && a.base !== undefined && a.base !== cur.updatedAt) return { conflict: true, data: JSON.parse(cur.data), updatedAt: cur.updatedAt };
+    const res = await store.db.prepare(cur
+      ? "UPDATE lab_data SET data = ?, updatedAt = ? WHERE labId = ? AND updatedAt = ?"
+      : "INSERT INTO lab_data (labId, data, updatedAt) VALUES (?, ?, ?) ON CONFLICT(labId) DO NOTHING")
+      .bind(...(cur ? [raw, updatedAt, me.org.id, cur.updatedAt] : [me.org.id, raw, updatedAt])).run();
+    if (!res.meta.changes) {
+      const now2 = await store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(me.org.id).first();
+      return { conflict: true, data: now2 ? JSON.parse(now2.data) : {}, updatedAt: now2?.updatedAt || null };
+    }
     await store.commit();
     return { updatedAt };
   },
@@ -683,6 +742,7 @@ async function handle(request, env, path) {
     const state = await stateFor(store, me);
     return { ...state, __etag: etag };
   }
+  if (path.startsWith("/api/backups/") && method === "GET") return downloadBackup(env, me, path.slice(13));
   if (path === "/api/files/upload" && method === "POST") return uploadFile(request, env, store, me, new URL(request.url));
   if (path.startsWith("/api/files/") && method === "GET") return downloadFile(env, store, me, decodeSafe(path.slice(11)));
   const m = /^\/api\/call\/([a-zA-Z]+)$/.exec(path);
@@ -697,6 +757,10 @@ async function handle(request, env, path) {
 }
 
 export default {
+  /** Her gece otomatik yedek (wrangler.jsonc → triggers.crons) */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dailyBackup(env).catch((e) => console.error("backup failed", e?.message)));
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     const origin = allowedOrigin(request, env);
