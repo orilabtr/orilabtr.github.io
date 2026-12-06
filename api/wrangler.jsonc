@@ -10,10 +10,13 @@
       "database_name": "orilab",
       "database_id": "5397960d-ddb5-4e91-a9a6-9d1d1ce5d9c9",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "FILESDB",
+      "database_name": "orilab-files",
+      "database_id": "f4c6b28c-7f6b-4083-ad7e-599a7f74a396",
+      "migrations_dir": "migrations-files"
     }
-  ],
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "orilab-files" }
   ],
   "vars": {
     "ALLOWED_ORIGINS": "https://orilabtr.github.io,https://miracozdennis-max.github.io,http://localhost:8765,http://127.0.0.1:8765",

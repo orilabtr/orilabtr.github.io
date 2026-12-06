@@ -183,7 +183,12 @@ function initLabPlatform() {
 const fx = (name, cls = "") => '<span data-icon="' + name + '" class="' + cls + '">' + fxSvg(name) + "</span>";
 const fxSvg = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (fxIcons[name] || icons[name] || "") + "</svg>";
 const allTypes = () => [...new Set([...types, ...Object.keys(S().prices), ...jobs.map((job) => job.type).filter(Boolean)])];
-const deliveredDate = (job) => (job.updatedAt || "").slice(0, 10);
+/** Teslim tarihi: aşama geçmişindeki son "teslim" kaydı (yoksa son güncelleme) */
+const deliveredDate = (job) => {
+  const hist = Platform.job(job.id)?.history || job.history || [];
+  for (let i = hist.length - 1; i >= 0; i--) if (hist[i].status === "teslim") return String(hist[i].at).slice(0, 10);
+  return (job.updatedAt || "").slice(0, 10);
+};
 const num = (value) => { const n = Number(String(value).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
 function unitPrice(clinic, type) {
@@ -580,13 +585,64 @@ function groupBy(list, keyFn) {
   }
   return [...map.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);
 }
+/* ---------- Teslim ve kalite (yalnızca laboratuvar) ---------- */
+const prodDays = (job) => job.received ? Math.max(0, (asDate(deliveredDate(job)) - asDate(job.received)) / 864e5) : null;
+const fmtDays = (d) => d == null ? "—" : d.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " gün";
+const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+/** Yeniden yapım hangi teknisyene yazılır: önceki işin teknisyeni */
+const remakeOwner = (job) => (job.remakeOf && jobs.find((j) => j.id === job.remakeOf)?.owner) || job.owner || "";
+function qualityRows(delivered, received, keyFn, remakeKeyFn) {
+  const map = new Map();
+  const row = (label) => { const k = label || "Belirtilmedi"; if (!map.has(k)) map.set(k, { label: k, done: 0, dated: 0, onTime: 0, days: [], jobs: 0, remakes: 0 }); return map.get(k); };
+  for (const job of delivered) {
+    const r = row(keyFn(job)); r.done++;
+    if (job.due) { r.dated++; if (deliveredDate(job) <= job.due) r.onTime++; }
+    const d = prodDays(job); if (d != null && !job.remake) r.days.push(d);
+  }
+  for (const job of received) { const r = row(job.remake ? remakeKeyFn(job) : keyFn(job)); if (job.remake) r.remakes++; else r.jobs++; }
+  return [...map.values()].filter((r) => r.done || r.jobs || r.remakes).sort((a, b) => b.done - a.done || b.jobs - a.jobs);
+}
+function qualityTable(title, hint, rows) {
+  const cell = (v, bad) => '<td class="num' + (bad ? " q-bad" : "") + '">' + v + "</td>";
+  return '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>' + title + "</h2><p>" + hint + "</p></div></div>" +
+    (rows.length ? '<div class="table-wrap"><table class="q-table"><thead><tr><th></th><th class="num">Teslim</th><th class="num">Zamanında</th><th class="num">Ort. süre</th><th class="num">Yeniden yapım</th></tr></thead><tbody>' +
+      rows.map((r) => { const ot = pct(r.onTime, r.dated); const rr = pct(r.remakes, r.jobs + r.remakes); const avg = r.days.length ? r.days.reduce((a, b) => a + b, 0) / r.days.length : null;
+        return "<tr><th>" + escapeHtml(r.label) + "</th>" + cell(r.done) + cell(ot == null ? "—" : "%" + ot, ot != null && ot < 80) + cell(fmtDays(avg)) +
+          cell(r.remakes ? r.remakes + " · %" + rr : "0", rr != null && rr >= 10) + "</tr>"; }).join("") + "</tbody></table></div>"
+      : '<p class="small-empty pad">Bu dönemde veri yok.</p>') + "</section>";
+}
+function workloadPanel() {
+  const day = asDate(today);
+  const monday = new Date(day); monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  const weekStart = monday.toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + "01";
+  const map = new Map();
+  const row = (name) => { const k = name || "Atanmamış"; if (!map.has(k)) map.set(k, { name: k, active: 0, late: 0, urgent: 0, week: 0, weekUnits: 0, month: 0, monthUnits: 0 }); return map.get(k); };
+  for (const job of jobs) {
+    if (openStatus(job)) { const r = row(job.owner); r.active++; if (job.due && job.due < today) r.late++; if (isUrgent(job)) r.urgent++; }
+    else if (job.status === "teslim") {
+      const d = deliveredDate(job);
+      if (d >= monthStart) { const r = row(job.owner); r.month++; r.monthUnits += job.units || 1; if (d >= weekStart) { r.week++; r.weekUnits += job.units || 1; } }
+    }
+  }
+  const rows = [...map.values()].sort((a, b) => (a.name === "Atanmamış") - (b.name === "Atanmamış") || b.active - a.active || b.month - a.month);
+  const max = Math.max(1, ...rows.map((r) => r.active));
+  return '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>Teknisyen iş yükü</h2><p>Şu anki aktif işler ve bu hafta / bu ay teslim edilen üretim</p></div></div>' +
+    (rows.length ? '<div class="table-wrap"><table class="q-table wl-table"><thead><tr><th>Teknisyen</th><th>Aktif iş</th><th class="num">Geciken</th><th class="num">Acil</th><th class="num">Bu hafta</th><th class="num">Bu ay</th></tr></thead><tbody>' +
+      rows.map((r) => "<tr><th>" + escapeHtml(r.name) + '</th><td><span class="wl-bar"><i style="width:' + (r.active / max * 100).toFixed(0) + '%"></i></span><b class="wl-n">' + r.active + "</b></td>" +
+        '<td class="num' + (r.late ? " q-bad" : "") + '">' + r.late + '</td><td class="num">' + r.urgent + '</td><td class="num">' + r.week + " iş · " + r.weekUnits + " üye</td>" +
+        '<td class="num">' + r.month + " iş · " + r.monthUnits + " üye</td></tr>").join("") + "</tbody></table></div>"
+      : '<p class="small-empty pad">Henüz iş yok.</p>') + "</section>";
+}
 function renderReports() {
   const [from, to, label] = periodRange(reportPeriod);
   const inRange = (date) => date && date >= from && date <= to;
   const received = jobs.filter((job) => inRange(job.received));
   const delivered = jobs.filter((job) => job.status === "teslim" && inRange(deliveredDate(job)));
   const revenue = delivered.reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
-  const durations = delivered.filter((job) => job.received).map((job) => (asDate(deliveredDate(job)) - asDate(job.received)) / 864e5).filter((d) => d >= 0);
+  const durations = delivered.filter((job) => job.received && !job.remake).map(prodDays).filter((d) => d != null);
+  const remakeCount = received.filter((job) => job.remake).length;
+  const remakeRate = pct(remakeCount, received.length);
   const avg = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null;
   const onTime = delivered.filter((job) => job.due);
   const onTimeRate = onTime.length ? Math.round(onTime.filter((job) => deliveredDate(job) <= job.due).length / onTime.length * 100) : null;
@@ -610,8 +666,13 @@ function renderReports() {
     '<div class="stat-row">' + stat("Gelen iş", String(received.length), label + " kabul edilen", "clipboard", "mint") +
     stat("Teslim edilen", String(delivered.length), units + " üye / adet", "circled", "blue") +
     stat("Ciro", fmtMoney(revenue), "Teslim edilen işlerin tutarı", "wallet", "amber") +
-    stat("Ortalama süre", avg == null ? "—" : avg.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " gün", onTimeRate == null ? "Kabulden teslime" : "Zamanında teslim %" + onTimeRate, "clock", "purple") + "</div>" +
-    '<div class="report-grid"><section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
+    stat("Zamanında teslim", onTimeRate == null ? "—" : "%" + onTimeRate, "Ortalama üretim " + fmtDays(avg), "clock", "purple") +
+    stat("Yeniden yapım", remakeRate == null ? "—" : "%" + remakeRate, remakeCount + " iş · " + label.toLocaleLowerCase("tr-TR"), "circled", "amber") + "</div>" +
+    '<div class="report-grid">' +
+    qualityTable("Teslim ve kalite · kliniğe göre", label + " · zamanında teslim, üretim süresi, yeniden yapım", qualityRows(delivered, received, (job) => job.clinic, (job) => job.clinic)) +
+    qualityTable("Teslim ve kalite · teknisyene göre", label + " · yeniden yapım önceki işin teknisyenine yazılır", qualityRows(delivered, received, (job) => job.owner, remakeOwner)) +
+    workloadPanel() +
+    '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Kliniğe göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.clinic).slice(0, 10), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Teknisyene göre</h2><p>' + label + " · teslim edilen üye</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.owner).sort((a, b) => b.units - a.units), "units", (r) => r.units + " üye · " + r.count + " iş") + "</div></section>" +

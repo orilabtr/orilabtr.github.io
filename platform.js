@@ -107,10 +107,10 @@ const Platform = (() => {
   }
 
   /* --- Dosyalar (tarama, fotoğraf) --- */
-  const FILE_MAX = 50 * 1024 * 1024;
+  const FILE_MAX = 25 * 1024 * 1024;
   const FILE_ACCEPT = ".stl,.ply,.obj,.3mf,.dcm,.zip,.rar,.7z,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.pdf,.mp4,.mov";
   async function uploadFile(jobId, file, onProgress) {
-    if (file.size > FILE_MAX) throw new Error(file.name + ": dosya en fazla 50 MB olabilir.");
+    if (file.size > FILE_MAX) throw new Error(file.name + ": dosya en fazla 25 MB olabilir.");
     const t = getToken();
     const out = await new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
@@ -144,6 +144,7 @@ const Platform = (() => {
     a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   }
   const deleteFile = (jobId, key) => call("deleteFile", { jobId, key });
+  const fileUsage = () => call("fileUsage", {});
   const isImage = (f) => /^image\/(jpeg|png|webp|gif)$/i.test(f.type || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "");
   const fileSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 
@@ -240,7 +241,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

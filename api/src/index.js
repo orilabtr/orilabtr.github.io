@@ -137,45 +137,82 @@ function stageMessage(j) {
   return (j.patientCode || "İş") + " · " + (j.type || "") + ": " + (STAGE_LABELS[j.status] || j.status) + extra;
 }
 
-/* ---------- Dosyalar (tarama, fotoğraf) — Cloudflare R2 ---------- */
-const FILE_MAX = 50 * 1024 * 1024;
+/* ---------- Dosyalar (tarama, fotoğraf) — ücretsiz D1 deposu (orilab-files) ----------
+   Dosyalar 1,8 MB'lık parçalara bölünür; tarama dosyaları gzip ile sıkıştırılır. */
+const FILE_MAX = 25 * 1024 * 1024;
+const STORE_LIMIT = 480 * 1024 * 1024; // ücretsiz D1 veritabanı sınırı 500 MB
+const CHUNK = 1800 * 1024;
+const NO_GZIP = /\.(jpe?g|png|webp|heic|heif|gif|zip|rar|7z|mp4|mov|3mf|pdf)$/i;
+async function storePut(env, key, buf, name) {
+  let data = new Uint8Array(buf);
+  let gz = 0;
+  if (!NO_GZIP.test(name)) {
+    const c = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    if (c.length < data.length * 0.95) { data = c; gz = 1; }
+  }
+  const used = await env.FILESDB.prepare("SELECT COALESCE(SUM(stored), 0) AS n FROM file_meta").first();
+  if ((used?.n || 0) + data.length > STORE_LIMIT) throw new ApiError("Dosya alanı doldu. Eski işlerin dosyalarını silerek yer açın.", 507);
+  const parts = Math.max(1, Math.ceil(data.length / CHUNK));
+  const stmts = [];
+  for (let i = 0; i < parts; i++) stmts.push(env.FILESDB.prepare("INSERT INTO file_chunks (key, idx, data) VALUES (?, ?, ?)").bind(key, i, data.subarray(i * CHUNK, (i + 1) * CHUNK)));
+  stmts.push(env.FILESDB.prepare("INSERT INTO file_meta (key, size, stored, gzip, chunks, createdAt) VALUES (?, ?, ?, ?, ?, ?)").bind(key, buf.byteLength, data.length, gz, parts, now()));
+  await env.FILESDB.batch(stmts);
+}
+async function storeGet(env, key) {
+  const meta = await env.FILESDB.prepare("SELECT gzip, chunks, size FROM file_meta WHERE key = ?").bind(key).first();
+  if (!meta) return null;
+  const { results } = await env.FILESDB.prepare("SELECT data FROM file_chunks WHERE key = ? ORDER BY idx").bind(key).all();
+  const parts = results.map((r) => new Uint8Array(r.data));
+  let body = new Blob(parts).stream();
+  if (meta.gzip) body = body.pipeThrough(new DecompressionStream("gzip"));
+  return { body, size: meta.size };
+}
+async function purgeFiles(env, j) {
+  if (!env?.FILESDB) return;
+  for (const f of j.files || []) { try { await storeDelete(env, f.key); } catch (e) { console.error("file purge", e?.message); } }
+}
+async function storeDelete(env, key) {
+  await env.FILESDB.batch([env.FILESDB.prepare("DELETE FROM file_chunks WHERE key = ?").bind(key), env.FILESDB.prepare("DELETE FROM file_meta WHERE key = ?").bind(key)]);
+}
 const FILES_PER_JOB = 40;
 const FILE_EXT = /\.(stl|ply|obj|3mf|dcm|zip|rar|7z|jpg|jpeg|png|webp|heic|heif|gif|pdf|mp4|mov)$/i;
 const canAccessJob = (me, j) => !!j && (me.user.role === "lab" ? j.labId === me.org.id : j.clinicOrgId === me.org.id);
 const safeName = (n) => String(n || "dosya").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 120) || "dosya";
 async function uploadFile(request, env, store, me, url) {
-  if (!env.FILES) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
+  if (!env.FILESDB) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
   const j = await store.job(Number(url.searchParams.get("job")));
   if (!canAccessJob(me, j)) throw new ApiError("İş bulunamadı.", 404);
   const name = safeName(decodeURIComponent(request.headers.get("X-File-Name") || ""));
   if (!FILE_EXT.test(name)) throw new ApiError("Bu dosya türü desteklenmiyor. Tarama (STL, PLY, OBJ), fotoğraf, PDF veya ZIP yükleyin.");
   const size = Number(request.headers.get("Content-Length") || 0);
-  if (size > FILE_MAX) throw new ApiError("Dosya en fazla 50 MB olabilir.", 413);
+  if (size > FILE_MAX) throw new ApiError("Dosya en fazla 25 MB olabilir.", 413);
   const files = Array.isArray(j.files) ? j.files : [];
   if (files.length >= FILES_PER_JOB) throw new ApiError("Bu işe en fazla " + FILES_PER_JOB + " dosya eklenebilir.");
   const key = "j" + j.id + "/" + uid();
   const type = (request.headers.get("Content-Type") || "application/octet-stream").slice(0, 100);
-  const obj = await env.FILES.put(key, request.body, { httpMetadata: { contentType: type } });
-  if (!obj || obj.size > FILE_MAX) { await env.FILES.delete(key); throw new ApiError("Dosya en fazla 50 MB olabilir.", 413); }
-  const file = { key, name, size: obj.size, type, at: now(), by: me.user.role, byName: me.user.name || me.org.name };
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > FILE_MAX) throw new ApiError("Dosya en fazla 25 MB olabilir.", 413);
+  if (!buf.byteLength) throw new ApiError("Dosya boş.");
+  await storePut(env, key, buf, name);
+  const file = { key, name, size: buf.byteLength, type, at: now(), by: me.user.role, byName: me.user.name || me.org.name };
   const expected = j.version;
   j.files = [...files, file];
   j.updatedAt = now(); j.version++;
-  if (!(await store.updateJob(j, expected))) { await env.FILES.delete(key); throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409); }
+  if (!(await store.updateJob(j, expected))) { await storeDelete(env, key); throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409); }
   if (me.user.role === "lab") { if (j.clinicOrgId) store.notify(j.clinicOrgId, j.id, "Laboratuvar dosya ekledi: " + name + " · " + (j.patientCode || "")); }
   else store.notify(j.labId, j.id, j.clinic + " dosya ekledi: " + name + " · " + (j.patientCode || ""));
   await store.commit();
   return { file, state: await stateFor(store, me) };
 }
 async function downloadFile(env, store, me, key) {
-  if (!env.FILES) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
+  if (!env.FILESDB) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
   const m = /^j(\d+)\/[0-9a-f-]+$/i.exec(key);
   const j = m && await store.job(Number(m[1]));
   const meta = canAccessJob(me, j) && (j.files || []).find((f) => f.key === key);
   if (!meta) throw new ApiError("Dosya bulunamadı.", 404);
-  const obj = await env.FILES.get(key);
+  const obj = await storeGet(env, key);
   if (!obj) throw new ApiError("Dosya bulunamadı.", 404);
-  return new Response(obj.body, { headers: { "Content-Type": meta.type || "application/octet-stream", "Content-Length": String(obj.size),
+  return new Response(obj.body, { headers: { "Content-Type": meta.type || "application/octet-stream",
     "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(meta.name), "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 }
 
@@ -346,8 +383,13 @@ const actions = {
     j.updatedAt = now(); j.version++;
     if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
     await store.commit();
-    if (env.FILES) await env.FILES.delete(a.key);
+    if (env.FILESDB) await storeDelete(env, a.key);
     return true;
+  },
+  async fileUsage(store, me, a, env) {
+    requireLab(me);
+    const r = env.FILESDB ? await env.FILESDB.prepare("SELECT COALESCE(SUM(stored), 0) AS used, COUNT(*) AS files FROM file_meta").first() : null;
+    return { used: r?.used || 0, files: r?.files || 0, limit: STORE_LIMIT };
   },
   async setDoctors(store, me, a) {
     let target = me.org;
@@ -412,13 +454,14 @@ const actions = {
     await store.commit();
     return j;
   },
-  async deleteJobByLab(store, me, a) {
+  async deleteJobByLab(store, me, a, env) {
     requireLab(me);
     const j = await store.job(a.id);
     if (!j || j.labId !== me.org.id) throw new ApiError("Bu iş kaydı artık mevcut değil.", 404);
     if (a.version != null && Number(a.version) !== j.version) throw new ApiError("Bu kayıt güncellendi.", 409);
     store.deleteJob(j.id);
     await store.commit();
+    await purgeFiles(env, j);
     return true;
   },
 
@@ -442,7 +485,7 @@ const actions = {
     await store.commit();
     return j;
   },
-  async clinicAction(store, me, a) {
+  async clinicAction(store, me, a, env) {
     if (me.user.role !== "clinic") throw new ApiError("Bu işlem klinik hesabı içindir.", 403);
     const j = await store.job(a.id);
     if (!j || j.clinicOrgId !== me.org.id) throw new ApiError("İş bulunamadı.", 404);
@@ -487,6 +530,7 @@ const actions = {
     } else if (a.action === "cancel") {
       if (j.status !== "talep") throw new ApiError("Laboratuvar kabul ettikten sonra iş iptal edilemez; laboratuvarı arayın.");
       store.deleteJob(j.id);
+      await purgeFiles(env, j);
       store.notify(j.labId, null, j.clinic + " talebini geri çekti: " + (j.patientCode || "") + " · " + (j.type || ""));
       await store.commit();
       return null;

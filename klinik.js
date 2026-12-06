@@ -202,7 +202,7 @@
       '<div class="nj-col"><h2>Diş şeması</h2><p class="field-hint">Dişlere dokunarak seçin.</p><div class="tooth-chart clinic-chart" id="nj-chart">' + chartHtml() + "</div>" +
       '<label>Diş / bölge<input name="teeth" maxlength="80" placeholder="Örn. 14-16 veya üst çene"></label>' +
       '<label>Hekim notu<textarea name="doctorNotes" rows="4" maxlength="1000" placeholder="Örn. Kontakt sıkı olsun, gülüş hattına dikkat."></textarea></label>' +
-      '<div class="nj-files"><span class="nj-files-label">Tarama / fotoğraf</span>' + Files.picker('name="newFiles" id="nj-files"') + '<small id="nj-files-info">STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 50 MB</small></div></div></div>' +
+      '<div class="nj-files"><span class="nj-files-label">Tarama / fotoğraf</span>' + Files.picker('name="newFiles" id="nj-files"') + '<small id="nj-files-info">STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB</small></div></div></div>' +
       '<p class="form-error" id="nj-error" role="alert" hidden></p><div class="dialog-footer"><a class="secondary" href="#ozet">Vazgeç</a><button class="primary" type="submit">' + ico("send") + "İşi laboratuvara gönder</button></div></form>";
   }
 
@@ -326,7 +326,7 @@
     if (e.target.id === "list-doctor") { listDoctor = e.target.value; render(); }
     if (e.target.id === "nj-files") {
       const n = e.target.files.length;
-      $("#nj-files-info").textContent = n ? n + " dosya seçildi: " + [...e.target.files].map((x) => x.name).join(", ") : "STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 50 MB";
+      $("#nj-files-info").textContent = n ? n + " dosya seçildi: " + [...e.target.files].map((x) => x.name).join(", ") : "STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB";
     }
     if (e.target.id === "nj-type") {
       const other = e.target.value === "__other";
