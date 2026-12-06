@@ -106,6 +106,47 @@ const Platform = (() => {
     return out.result;
   }
 
+  /* --- Dosyalar (tarama, fotoğraf) --- */
+  const FILE_MAX = 50 * 1024 * 1024;
+  const FILE_ACCEPT = ".stl,.ply,.obj,.3mf,.dcm,.zip,.rar,.7z,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.pdf,.mp4,.mov";
+  async function uploadFile(jobId, file, onProgress) {
+    if (file.size > FILE_MAX) throw new Error(file.name + ": dosya en fazla 50 MB olabilir.");
+    const t = getToken();
+    const out = await new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", API + "/api/files/upload?job=" + encodeURIComponent(jobId));
+      if (t) x.setRequestHeader("Authorization", "Bearer " + t);
+      x.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
+      x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      if (onProgress) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* yok */ }
+        if (x.status >= 200 && x.status < 300) resolve(d); else reject(new Error(d?.error || "Dosya yüklenemedi (" + x.status + ").")); };
+      x.onerror = () => reject(new Error("Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin."));
+      x.send(file);
+    });
+    etag = "";
+    apply(out.state);
+    return out.file;
+  }
+  const blobCache = new Map();
+  async function fileBlob(key) {
+    if (blobCache.has(key)) return blobCache.get(key);
+    const t = getToken();
+    const res = await fetch(API + "/api/files/" + encodeURIComponent(key), { headers: t ? { Authorization: "Bearer " + t } : {} });
+    if (!res.ok) { let d = null; try { d = await res.json(); } catch { /* yok */ } throw new Error(d?.error || "Dosya açılamadı."); }
+    const url = URL.createObjectURL(await res.blob());
+    blobCache.set(key, url);
+    return url;
+  }
+  async function downloadFile(file) {
+    const url = await fileBlob(file.key);
+    const a = document.createElement("a");
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  const deleteFile = (jobId, key) => call("deleteFile", { jobId, key });
+  const isImage = (f) => /^image\/(jpeg|png|webp|gif)$/i.test(f.type || "") || /\.(jpe?g|png|webp|gif)$/i.test(f.name || "");
+  const fileSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
   async function ready() {
     if (getToken()) {
       try { etag = ""; apply(await request("/api/state")); } catch (e) { if (e.offline) throw e; }
@@ -199,7 +240,7 @@ const Platform = (() => {
   const api = {
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
-    updateJobByLab, deleteJobByLab, clinicAction, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
+    updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };
   return api;
 })();

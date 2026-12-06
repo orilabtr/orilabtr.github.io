@@ -732,6 +732,7 @@ function onJobDialogOpen(job) {
   $("#tooth-chart").hidden = true;
   $("#tooth-toggle").setAttribute("aria-expanded", "false");
   $("#job-tools").hidden = !job;
+  renderJobFiles(job ? job.id : null);
   syncClinicDatalist();
   syncDoctorDatalist(job?.clinic || "");
   updatePricePreview();
@@ -752,7 +753,18 @@ function updatePricePreview() {
     preview.hidden = true;
   }
 }
-function afterJobSaved() {}
+/* İş formundaki dosyalar: kayıtlı işte liste, yeni işte kaydedince yüklenecek seçim */
+function renderJobFiles(jobId) {
+  const box = $("#job-files");
+  const job = jobId != null ? Platform.job(jobId) : null;
+  if (job) { box.innerHTML = Files.panel(job, { title: '<span class="jf-num">4</span>Dosyalar' }); Files.hydrate(box); return; }
+  box.innerHTML = '<div class="files-head"><h3><span class="jf-num">4</span>Dosyalar</h3>' + Files.picker('id="jf-new-files"') + '</div><p class="files-empty" id="jf-new-info">Tarama, fotoğraf veya PDF seçin; iş kaydedilince yüklenir.</p>';
+}
+function afterJobSaved(saved) {
+  const input = $("#jf-new-files");
+  const files = input ? [...input.files] : [];
+  if (saved && files.length) Files.upload(saved.id, files, null);
+}
 function afterJobDeleted(id) {
   if (id in S().jobPrices) { delete S().jobPrices[id]; localStore.save(); }
 }
@@ -1044,3 +1056,20 @@ function initFeatures() {
     document.activeElement?.blur();
   });
 }
+
+/* ---------- İş dosyaları (laboratuvar) ---------- */
+Files.bind({
+  notify: (msg) => notify(msg),
+  afterChange: (id) => {
+    if (!$("#job-dialog").open || Number(id) !== editId) return;
+    // Dosya eklemek/silmek işin sürümünü artırır; form kaydı çakışma vermesin
+    const fresh = Platform.job(Number(id));
+    if (fresh && editVersion !== null) editVersion = fresh.version;
+    renderJobFiles(Number(id));
+  }
+});
+document.addEventListener("change", (event) => {
+  if (event.target.id !== "jf-new-files") return;
+  const files = [...event.target.files];
+  $("#jf-new-info").textContent = files.length ? files.length + " dosya seçildi: " + files.map((f) => f.name).join(", ") : "Tarama, fotoğraf veya PDF seçin; iş kaydedilince yüklenir.";
+});

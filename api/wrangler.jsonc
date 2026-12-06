@@ -12,6 +12,9 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "orilab-files" }
+  ],
   "vars": {
     "ALLOWED_ORIGINS": "https://orilabtr.github.io,https://miracozdennis-max.github.io,http://localhost:8765,http://127.0.0.1:8765",
     "LEGACY_BACKUP_URL": "https://protez-is-takibi-7k4m.formalibex256.chatgpt.site/api/backup"

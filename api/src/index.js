@@ -137,6 +137,48 @@ function stageMessage(j) {
   return (j.patientCode || "İş") + " · " + (j.type || "") + ": " + (STAGE_LABELS[j.status] || j.status) + extra;
 }
 
+/* ---------- Dosyalar (tarama, fotoğraf) — Cloudflare R2 ---------- */
+const FILE_MAX = 50 * 1024 * 1024;
+const FILES_PER_JOB = 40;
+const FILE_EXT = /\.(stl|ply|obj|3mf|dcm|zip|rar|7z|jpg|jpeg|png|webp|heic|heif|gif|pdf|mp4|mov)$/i;
+const canAccessJob = (me, j) => !!j && (me.user.role === "lab" ? j.labId === me.org.id : j.clinicOrgId === me.org.id);
+const safeName = (n) => String(n || "dosya").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 120) || "dosya";
+async function uploadFile(request, env, store, me, url) {
+  if (!env.FILES) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
+  const j = await store.job(Number(url.searchParams.get("job")));
+  if (!canAccessJob(me, j)) throw new ApiError("İş bulunamadı.", 404);
+  const name = safeName(decodeURIComponent(request.headers.get("X-File-Name") || ""));
+  if (!FILE_EXT.test(name)) throw new ApiError("Bu dosya türü desteklenmiyor. Tarama (STL, PLY, OBJ), fotoğraf, PDF veya ZIP yükleyin.");
+  const size = Number(request.headers.get("Content-Length") || 0);
+  if (size > FILE_MAX) throw new ApiError("Dosya en fazla 50 MB olabilir.", 413);
+  const files = Array.isArray(j.files) ? j.files : [];
+  if (files.length >= FILES_PER_JOB) throw new ApiError("Bu işe en fazla " + FILES_PER_JOB + " dosya eklenebilir.");
+  const key = "j" + j.id + "/" + uid();
+  const type = (request.headers.get("Content-Type") || "application/octet-stream").slice(0, 100);
+  const obj = await env.FILES.put(key, request.body, { httpMetadata: { contentType: type } });
+  if (!obj || obj.size > FILE_MAX) { await env.FILES.delete(key); throw new ApiError("Dosya en fazla 50 MB olabilir.", 413); }
+  const file = { key, name, size: obj.size, type, at: now(), by: me.user.role, byName: me.user.name || me.org.name };
+  const expected = j.version;
+  j.files = [...files, file];
+  j.updatedAt = now(); j.version++;
+  if (!(await store.updateJob(j, expected))) { await env.FILES.delete(key); throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409); }
+  if (me.user.role === "lab") { if (j.clinicOrgId) store.notify(j.clinicOrgId, j.id, "Laboratuvar dosya ekledi: " + name + " · " + (j.patientCode || "")); }
+  else store.notify(j.labId, j.id, j.clinic + " dosya ekledi: " + name + " · " + (j.patientCode || ""));
+  await store.commit();
+  return { file, state: await stateFor(store, me) };
+}
+async function downloadFile(env, store, me, key) {
+  if (!env.FILES) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
+  const m = /^j(\d+)\/[0-9a-f-]+$/i.exec(key);
+  const j = m && await store.job(Number(m[1]));
+  const meta = canAccessJob(me, j) && (j.files || []).find((f) => f.key === key);
+  if (!meta) throw new ApiError("Dosya bulunamadı.", 404);
+  const obj = await env.FILES.get(key);
+  if (!obj) throw new ApiError("Dosya bulunamadı.", 404);
+  return new Response(obj.body, { headers: { "Content-Type": meta.type || "application/octet-stream", "Content-Length": String(obj.size),
+    "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(meta.name), "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+}
+
 const JOB_FIELDS = { clinic: 100, doctor: 80, patientCode: 60, type: 80, received: 10, due: 10, trial: 10, owner: 80, assistant: 80, teeth: 120, shade: 30, notes: 2000, doctorNotes: 6000,
   material: 80, implant: 120, priority: 20, price: 20, priceNote: 200, impression: 40, files: 400, deliveryNote: 400, invoiceNo: 40, paid: 20 };
 
@@ -293,6 +335,20 @@ const actions = {
   },
 
   /** Kliniğin hekim listesi: klinik kendi listesini, laboratuvar herhangi bir kliniğinkini düzenler. */
+  async deleteFile(store, me, a, env) {
+    const j = await store.job(Number(a.jobId));
+    if (!canAccessJob(me, j)) throw new ApiError("İş bulunamadı.", 404);
+    const f = (j.files || []).find((x) => x.key === a.key);
+    if (!f) throw new ApiError("Dosya bulunamadı.", 404);
+    if (me.user.role !== "lab" && f.by !== me.user.role) throw new ApiError("Laboratuvarın eklediği dosyayı silemezsiniz.", 403);
+    const expected = j.version;
+    j.files = j.files.filter((x) => x.key !== a.key);
+    j.updatedAt = now(); j.version++;
+    if (!(await store.updateJob(j, expected))) throw new ApiError("İş az önce güncellendi; yeniden deneyin.", 409);
+    await store.commit();
+    if (env.FILES) await env.FILES.delete(a.key);
+    return true;
+  },
   async setDoctors(store, me, a) {
     let target = me.org;
     if (me.user.role === "lab") {
@@ -342,6 +398,7 @@ const actions = {
     const patch = a.patch || {};
     if (patch.version != null && Number(patch.version) !== j.version) throw new ApiError("Bu kayıt başka bir cihazda güncellendi. Son sürümü görmek için kapatıp yeniden açın.", 409);
     const data = cleanJobInput(patch);
+    delete data.files; // dosyalar yalnızca yükleme/silme ile değişir
     const prev = j.status;
     const expected = j.version;
     Object.assign(j, data, { updatedAt: now(), version: j.version + 1 });
@@ -371,7 +428,7 @@ const actions = {
     const labId = (me.org.labIds || [])[0];
     if (!labId) throw new ApiError("Hesabınız bir laboratuvara bağlı değil.");
     const data = cleanJobInput(a.data);
-    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid; delete data.remake; delete data.remakeOf; delete data.remakeFree;
+    delete data.status; delete data.owner; delete data.assistant; delete data.price; delete data.paid; delete data.remake; delete data.remakeOf; delete data.remakeFree; delete data.files;
     data.priority = data.priority === "acil" ? "acil" : "";
     const j = { ...data, labId, clinicOrgId: me.org.id, clinic: me.org.name, source: "clinic", status: "talep", owner: "", assistant: "", notes: "",
       received: now().slice(0, 10), history: [{ status: "talep", at: now(), by: "clinic", name: me.user.name }], createdAt: now(), updatedAt: now(), version: 1 };
@@ -530,10 +587,12 @@ async function handle(request, env, path) {
     const state = await stateFor(store, me);
     return { ...state, __etag: etag };
   }
+  if (path === "/api/files/upload" && method === "POST") return uploadFile(request, env, store, me, new URL(request.url));
+  if (path.startsWith("/api/files/") && method === "GET") return downloadFile(env, store, me, decodeURIComponent(path.slice(11)));
   const m = /^\/api\/call\/([a-zA-Z]+)$/.exec(path);
   if (m && method === "POST" && Object.hasOwn(actions, m[1])) {
     const a = await readBody(request);
-    const result = await actions[m[1]](store, me, a);
+    const result = await actions[m[1]](store, me, a, env);
     // Değişiklik sonrası güncel kullanıcı ve görünüm
     const fresh = { ...me, user: (await store.user(me.user.id)) || me.user, org: (await store.org(me.org.id)) || me.org };
     return { result, state: await stateFor(store, fresh) };
@@ -549,7 +608,7 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: {
         "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization, If-None-Match", "Access-Control-Max-Age": "86400", Vary: "Origin"
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, If-None-Match, X-File-Name", "Access-Control-Max-Age": "86400", Vary: "Origin"
       } });
     }
     if (!pathname.startsWith("/api/")) return new Response("Orilab API", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -557,6 +616,10 @@ export default {
     if (request.method === "POST" && request.headers.get("Origin") && !origin) return respond({ error: "Bu siteden erişime izin verilmiyor." }, 403, "");
     try {
       const out = await handle(request, env, pathname);
+      if (out instanceof Response) {
+        if (origin) { out.headers.set("Access-Control-Allow-Origin", origin); out.headers.set("Access-Control-Expose-Headers", "Content-Disposition"); out.headers.set("Vary", "Origin"); }
+        return out;
+      }
       if (out && out.__status === 304) return new Response(null, { status: 304, headers: { ETag: out.__etag, ...(origin ? { "Access-Control-Allow-Origin": origin, "Access-Control-Expose-Headers": "ETag", Vary: "Origin" } : {}) } });
       const extra = {};
       if (out && out.__etag) { extra.ETag = out.__etag; delete out.__etag; }

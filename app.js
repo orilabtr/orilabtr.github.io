@@ -131,7 +131,7 @@ const controls = form.elements;
 const isUrgent = (job) => job.priority === "acil";
 const sortActive = (a, b) => (isUrgent(b) - isUrgent(a)) || (a.due || "9999").localeCompare(b.due || "9999") || b.id - a.id;
 /** İş no ve acil / yeniden yapım etiketleri (liste, pano, klinik ortak) */
-const jobTags = (job) => '<span class="job-no">#' + job.id + "</span>" + (isUrgent(job) ? '<span class="tag-urgent">Acil</span>' : "") + (job.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "");
+const jobTags = (job) => '<span class="job-no">#' + job.id + "</span>" + (isUrgent(job) ? '<span class="tag-urgent">Acil</span>' : "") + (job.remake ? '<span class="tag-remake">Yeniden yapım</span>' : "") + (job.files?.length ? '<span class="tag-files">' + job.files.length + " dosya</span>" : "");
 const sortTemporary = (a, b) => (a.trial || "9999").localeCompare(b.trial || "9999") || sortActive(a, b);
 
 async function api(path, options = {}) {

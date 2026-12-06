@@ -261,7 +261,7 @@ th { color: #6d63a6; }
 .jf-flag { display: inline-flex !important; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: #fff; font-weight: 500 !important; cursor: pointer; }
 .jf-flag:has(input:checked) { border-color: var(--lila); background: var(--lila-soft); color: var(--navy); }
 .jf-flag-urgent:has(input:checked) { border-color: var(--bordo); background: var(--bordo-soft); color: var(--bordo); }
-.nj-due { align-items: end; }
+.nj-flags { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .urgent-line { min-height: 40px; display: flex !important; align-items: center; gap: 8px; color: var(--bordo); font-weight: 600 !important; }
 .remake-box summary { cursor: pointer; font-weight: 700; color: var(--bordo); }
 .remake-box[open] summary { margin-bottom: 8px; }
@@ -283,6 +283,35 @@ input[type="checkbox"] { accent-color: var(--lila); }
   .p-list th { width: auto; }
   .p-to { margin: 0 0 10px; font-size: 13px; }
 }
+
+/* ---------- İş dosyaları ---------- */
+.tag-files { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 5px; background: #eef0f8; color: var(--navy); font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.cell-tags .tag-files { margin-left: 0; }
+.files-panel { margin: 14px 0; }
+.files-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.files-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; color: var(--navy); }
+.files-head h3 > span:not(.jf-num) { padding: 0 7px; border-radius: 10px; background: var(--lila-soft); color: var(--lila); font-size: 12px; }
+#job-files .files-panel { margin: 0; }
+.file-pick { position: relative; display: inline-flex !important; align-items: center; min-height: 34px; padding: 0 14px; border: 1px dashed #b9addf; border-radius: 8px; background: var(--lila-soft); color: var(--teal-dark); font-size: 13px; font-weight: 600 !important; cursor: pointer; }
+.file-pick:hover { border-color: var(--lila); background: #e9e4fa; }
+.file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.file-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.file-thumb { flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border: 0; border-radius: 8px; background: var(--navy); color: #fff; cursor: pointer; padding: 0; }
+.file-thumb.is-img { background: #eef0f8; }
+.file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.file-ext { font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.file-meta { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.file-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.file-meta small { color: var(--muted); font-size: 11.5px; }
+.file-actions { display: flex; gap: 10px; }
+.files-empty { margin: 0; color: var(--muted); font-size: 12.5px; }
+.file-progress { margin-top: 10px; display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+.file-progress i { display: block; height: 6px; border-radius: 3px; background: #eceaf5; overflow: hidden; }
+.file-progress b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--lila), var(--bordo)); transition: width .2s; }
+.nj-files { display: grid; gap: 6px; justify-items: start; margin-top: 4px; }
+.nj-files-label { font-size: 12.5px; font-weight: 550; color: var(--ink-2); }
+.nj-files small { color: var(--muted); font-size: 12px; }
 
 /* ---------- Bordo vurgular ---------- */
 .date-late, .is-late .board-date { color: var(--bordo); }
