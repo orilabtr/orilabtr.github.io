@@ -208,6 +208,11 @@ function unitPrice(clinic, type) {
   if (base != null && base !== "") return { price: Number(base), special: false };
   return null;
 }
+/* RPT (yeniden yapım) işlerinin ücreti normal iş ücretinden ayrı tutulur ve ayrı gösterilir. */
+const isRpt = (job) => !!job.remake;
+const normalAmount = (job) => isRpt(job) ? 0 : (jobAmount(job) || 0);
+const rptAmount = (job) => isRpt(job) ? (jobAmount(job) || 0) : 0;
+const isRptPayment = (p) => p.kind === "rpt";
 function jobAmount(job) {
   const unit = unitPrice(job.clinic, job.type);
   if (!unit) return null;
@@ -252,11 +257,11 @@ function ledger(key) {
   const entries = [];
   for (const job of jobs) {
     if (job.status !== "teslim" || clinicKey(job.clinic) !== key) continue;
-    entries.push({ date: deliveredDate(job), kind: "job", job, desc: [jobTitle(job), job.type, job.units ? job.units + " üye" : ""].filter(Boolean).join(" · "), debit: jobAmount(job) });
+    entries.push({ date: deliveredDate(job), kind: "job", rpt: isRpt(job), job, desc: (isRpt(job) ? "RPT · " : "") + [jobTitle(job), job.type, job.units ? job.units + " üye" : ""].filter(Boolean).join(" · "), debit: jobAmount(job) });
   }
   for (const payment of S().payments) {
     if (clinicKey(payment.clinic) !== key) continue;
-    entries.push({ date: payment.date, kind: "payment", payment, desc: "Tahsilat · " + payment.method + (payment.note ? " · " + payment.note : ""), credit: Number(payment.amount) || 0 });
+    entries.push({ date: payment.date, kind: "payment", rpt: isRptPayment(payment), payment, desc: (isRptPayment(payment) ? "RPT tahsilatı · " : "Tahsilat · ") + payment.method + (payment.note ? " · " + payment.note : ""), credit: Number(payment.amount) || 0 });
   }
   entries.sort((a, b) => a.date.localeCompare(b.date));
   let balance = 0;
@@ -266,9 +271,13 @@ function ledger(key) {
     balance += (entry.debit || 0) - (entry.credit || 0);
     entry.balance = balance;
   }
-  const debit = entries.reduce((sum, entry) => sum + (entry.debit || 0), 0);
-  const credit = entries.reduce((sum, entry) => sum + (entry.credit || 0), 0);
-  return { entries, debit, credit, balance, missing };
+  const sum = (filter, key) => entries.filter(filter).reduce((s, e) => s + (e[key] || 0), 0);
+  const debit = sum((e) => !e.rpt, "debit");
+  const credit = sum((e) => !e.rpt, "credit");
+  const rptDebit = sum((e) => e.rpt, "debit");
+  const rptCredit = sum((e) => e.rpt, "credit");
+  // Bakiye: normal işler ve RPT birlikte; ayrıntı ayrı tutulur
+  return { entries, debit, credit, rptDebit, rptCredit, rptBalance: rptDebit - rptCredit, balance, missing };
 }
 function clinicOptionsHtml(selected = "") {
   return clinicList().sort((a, b) => a.name.localeCompare(b.name, "tr")).map((clinic) =>
@@ -458,8 +467,8 @@ function openClinicDialog(key) {
     '<small class="field-hint">' + (org ? "Klinik hesabı açık: bu liste klinik ekranındaki hekim seçimine de yansır." : "İş kaydında hekim seçerken bu liste önerilir.") + "</small></label>" +
     '<label class="notes">Adres<textarea name="address" rows="2" maxlength="300">' + escapeHtml(card.address || "") + "</textarea></label>" +
     '<label class="notes">Not<textarea name="note" rows="2" maxlength="500" placeholder="Örn. Ay sonu toplu ödeme">' + escapeHtml(card.note || "") + "</textarea></label>" +
-    (book ? '<div class="mini-stats"><div><small>Teslim edilen tutar</small><b>' + fmtMoney(book.debit) + '</b></div><div><small>Tahsilat</small><b>' + fmtMoney(book.credit) +
-      '</b></div><div><small>Bakiye</small><b class="' + (book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(book.balance) + "</b></div></div>" +
+    (book ? '<div class="mini-stats"><div><small>İş ücreti</small><b>' + fmtMoney(book.debit) + '</b></div><div><small>Tahsilat</small><b>' + fmtMoney(book.credit) +
+      '</b></div>' + (book.rptDebit || book.rptCredit ? '<div class="rpt-stat"><small>RPT iş ücreti</small><b>' + fmtMoney(book.rptDebit) + "</b>" + (book.rptCredit ? "<small>" + fmtMoney(book.rptCredit) + " tahsil edildi</small>" : "") + "</div>" : "") + '<div><small>Bakiye</small><b class="' + (book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(book.balance) + "</b></div></div>" +
       (book.missing ? '<p class="hint-warn">' + book.missing + ' teslim edilmiş işin fiyatı yok. <a href="#fiyatlar">Fiyat listesini</a> doldurun.</p>' : "") +
       '<div class="side-actions"><button type="button" class="secondary" data-print-statement="' + escapeHtml(key) + '">' + fxSvg("printer") + "Ekstre yazdır</button>" +
       '<button type="button" class="secondary" data-pay-for="' + escapeHtml(clinic.name) + '">' + fxSvg("wallet") + "Tahsilat ekle</button>" +
@@ -494,24 +503,27 @@ function renderLedgerPage() {
   const totalBalance = list.reduce((sum, clinic) => sum + clinic.book.balance, 0);
   const monthPayments = S().payments.filter((payment) => payment.date.startsWith(month));
   const monthCollected = monthPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-  const monthBilled = jobs.filter((job) => job.status === "teslim" && deliveredDate(job).startsWith(month)).reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
+  const monthDone = jobs.filter((job) => job.status === "teslim" && deliveredDate(job).startsWith(month));
+  const monthBilled = monthDone.reduce((sum, job) => sum + normalAmount(job), 0);
+  const monthRpt = monthDone.reduce((sum, job) => sum + rptAmount(job), 0);
   const missing = jobs.filter((job) => job.status === "teslim" && jobAmount(job) == null).length;
   const payments = S().payments.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
   return '<div class="stat-row">' + stat("Toplam açık bakiye", fmtMoney(totalBalance), "Tüm kliniklerin bakiyesi", "wallet", "amber") +
-    stat("Bu ay teslim tutarı", fmtMoney(monthBilled), "Teslim edilen işlerin tutarı", "chart", "mint") +
+    stat("Bu ay iş ücreti", fmtMoney(monthBilled), "Teslim edilen işler (RPT hariç)", "chart", "mint") +
+    stat("Bu ay RPT iş ücreti", fmtMoney(monthRpt), "Yeniden yapım işleri ayrı", "circled", "rose") +
     stat("Bu ay tahsilat", fmtMoney(monthCollected), monthPayments.length + " tahsilat kaydı", "circled", "blue") +
     stat("Fiyatsız teslim", String(missing), missing ? "Fiyat listesini tamamlayın" : "Tüm işler fiyatlı", "tag", missing ? "rose" : "purple") + "</div>" +
     '<div class="two-col"><section class="panel feature-card"><div class="panel-head"><div><h2>Klinik bakiyeleri</h2><p>Teslim edilen işler borç, tahsilatlar alacak olarak işlenir.</p></div>' +
     '<div class="panel-actions"><button class="primary" type="button" data-pay-for="">' + svg("plus") + "Tahsilat ekle</button></div></div>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Klinik</th><th class="num">İş tutarı</th><th class="num">Tahsilat</th><th class="num">Bakiye</th><th><span class="sr-only">İşlem</span></th></tr></thead><tbody>' +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Klinik</th><th class="num">İş ücreti</th><th class="num">Tahsilat</th><th class="num">RPT iş ücreti</th><th class="num">Bakiye</th><th><span class="sr-only">İşlem</span></th></tr></thead><tbody>' +
     list.map((clinic) => '<tr class="job-row"><td><span class="cell-main">' + escapeHtml(clinic.name) + "</span>" + (clinic.book.missing ? '<span class="cell-sub text-debt">' + clinic.book.missing + " fiyatsız iş</span>" : "") +
-      '</td><td class="num">' + fmtMoney(clinic.book.debit) + '</td><td class="num">' + fmtMoney(clinic.book.credit) + '</td><td class="num"><b class="' + (clinic.book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(clinic.book.balance) +
+      '</td><td class="num">' + fmtMoney(clinic.book.debit) + '</td><td class="num">' + fmtMoney(clinic.book.credit) + '</td><td class="num rpt-money">' + (clinic.book.rptDebit || clinic.book.rptCredit ? fmtMoney(clinic.book.rptDebit) + (clinic.book.rptCredit ? '<small>' + fmtMoney(clinic.book.rptCredit) + " tahsil</small>" : "") : "—") + '</td><td class="num"><b class="' + (clinic.book.balance > 0 ? "text-debt" : "text-ok") + '">' + fmtMoney(clinic.book.balance) +
       '</b></td><td class="row-actions"><button type="button" class="icon-button" data-print-statement="' + escapeHtml(clinic.key) + '" title="Ekstre yazdır" aria-label="' + escapeHtml(clinic.name) + ' ekstresini yazdır">' + fxSvg("printer") +
       '</button><button type="button" class="icon-button" data-pay-for="' + escapeHtml(clinic.name) + '" title="Tahsilat ekle" aria-label="' + escapeHtml(clinic.name) + ' için tahsilat ekle">' + fxSvg("wallet") + "</button></td></tr>").join("") +
     "</tbody></table>" + (list.length ? "" : '<div class="table-empty">' + fx("wallet", "empty-icon mint") + "<strong>Henüz cari hareket yok</strong><p>Teslim edilen işler ve tahsilatlar burada görünür.</p></div>") + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Son tahsilatlar</h2><p>Son 30 kayıt</p></div></div><ul class="plain-list pad">' +
     (payments.filter((payment) => !isNaN(asDate(payment.date))).map((payment) => '<li class="pay-row"><span class="date-tile"><strong>' + asDate(payment.date).getUTCDate() + "</strong><small>" + shortMonth.format(asDate(payment.date)) + '</small></span><span class="deadline-copy"><span class="cell-main">' + escapeHtml(payment.clinic) +
-      '</span><span class="cell-sub">' + escapeHtml(payment.method + (payment.note ? " · " + payment.note : "")) + '</span></span><b class="text-ok">' + fmtMoney(Number(payment.amount)) +
+      '</span><span class="cell-sub">' + (isRptPayment(payment) ? '<span class="tag-remake">RPT</span> ' : "") + escapeHtml(payment.method + (payment.note ? " · " + payment.note : "")) + '</span></span><b class="' + (isRptPayment(payment) ? "rpt-money" : "text-ok") + '">' + fmtMoney(Number(payment.amount)) +
       '</b><button type="button" class="icon-button ghost" data-pay-delete="' + escapeHtml(payment.id) + '" aria-label="Tahsilatı sil">' + fxSvg("trash") + "</button></li>").join("") || '<li class="small-empty">Henüz tahsilat yok.</li>') +
     "</ul></section></div>";
 }
@@ -523,13 +535,14 @@ function openPaymentDialog(clinic = "") {
     '<div class="form-grid"><label>Klinik<input name="clinic" list="clinic-options" required maxlength="100" value="' + escapeHtml(clinic) + '" placeholder="Klinik seçin veya yazın"></label>' +
     '<label>Tarih<input name="date" type="date" required value="' + today + '"></label>' +
     '<label>Tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="0,00"></label>' +
-    '<label>Ödeme şekli<select name="method"><option>Nakit</option><option>Havale / EFT</option><option>Kredi kartı</option><option>Çek</option><option>Senet</option></select></label></div>' +
+    '<label>Ödeme şekli<select name="method"><option>Nakit</option><option>Havale / EFT</option><option>Kredi kartı</option><option>Çek</option><option>Senet</option></select></label>' +
+    '<label>Tahsilat türü<select name="kind"><option value="">Normal iş ücreti</option><option value="rpt">RPT iş ücreti</option></select></label></div>' +
     '<label class="notes">Açıklama<input name="note" maxlength="120" placeholder="Örn. Kasım ödemesi"></label>',
     (form) => {
       const amount = num(form.amount.value);
       if (!form.clinic.value.trim()) return "Klinik seçin.";
       if (!amount || amount <= 0) return "Geçerli bir tutar girin.";
-      S().payments.push({ id: uid(), clinic: form.clinic.value.trim().replace(/\s+/g, " "), date: form.date.value || today, amount, method: form.method.value, note: form.note.value.trim() });
+      S().payments.push({ id: uid(), clinic: form.clinic.value.trim().replace(/\s+/g, " "), date: form.date.value || today, amount, method: form.method.value, kind: form.kind.value === "rpt" ? "rpt" : "", note: form.note.value.trim() });
       localStore.save();
       notify("Tahsilat kaydedildi: " + fmtMoney(amount));
       return true;
@@ -587,7 +600,7 @@ function groupBy(list, keyFn) {
   for (const job of list) {
     const label = keyFn(job) || "Belirtilmedi";
     const row = map.get(label) || { label, count: 0, units: 0, amount: 0 };
-    row.count++; row.units += job.units || 1; row.amount += jobAmount(job) || 0;
+    row.count++; row.units += job.units || 1; row.amount += normalAmount(job); row.rpt = (row.rpt || 0) + rptAmount(job);
     map.set(label, row);
   }
   return [...map.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);
@@ -650,7 +663,8 @@ function renderReports() {
   const inRange = (date) => date && date >= from && date <= to;
   const received = jobs.filter((job) => inRange(job.received));
   const delivered = jobs.filter((job) => job.status === "teslim" && inRange(deliveredDate(job)));
-  const revenue = delivered.reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
+  const revenue = delivered.reduce((sum, job) => sum + normalAmount(job), 0);
+  const rptRevenue = delivered.reduce((sum, job) => sum + rptAmount(job), 0);
   const durations = delivered.filter((job) => job.received && !job.remake).map(prodDays).filter((d) => d != null);
   const remakeCount = received.filter((job) => job.remake).length;
   const remakeRate = pct(remakeCount, received.length);
@@ -665,7 +679,7 @@ function renderReports() {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const key = d.toISOString().slice(0, 7);
     const monthDelivered = jobs.filter((job) => job.status === "teslim" && deliveredDate(job).startsWith(key));
-    months.push({ key, label: shortMonth.format(d), in: jobs.filter((job) => (job.received || "").startsWith(key)).length, out: monthDelivered.length, amount: monthDelivered.reduce((s, job) => s + (jobAmount(job) || 0), 0) });
+    months.push({ key, label: shortMonth.format(d), in: jobs.filter((job) => (job.received || "").startsWith(key)).length, out: monthDelivered.length, amount: monthDelivered.reduce((s, job) => s + normalAmount(job), 0) });
   }
   const maxTrend = Math.max(1, ...months.flatMap((m) => [m.in, m.out]));
   const trend = '<div class="trend" role="img" aria-label="Son 6 ay gelen ve teslim edilen iş sayıları">' + months.map((m) => '<div class="trend-col" title="' + m.label + ": " + m.in + " gelen, " + m.out + " teslim, " + fmtMoney(m.amount) + '"><div class="trend-bars"><span class="t-in" style="height:' +
@@ -676,7 +690,8 @@ function renderReports() {
   return '<div class="report-head">' + periodSelect + '<button type="button" class="secondary" id="print-report">' + fxSvg("printer") + "Raporu yazdır</button></div>" +
     '<div class="stat-row">' + stat("Gelen iş", String(received.length), label + " kabul edilen", "clipboard", "mint") +
     stat("Teslim edilen", String(delivered.length), units + " üye / adet", "circled", "blue") +
-    stat("Ciro", fmtMoney(revenue), "Teslim edilen işlerin tutarı", "wallet", "amber") +
+    stat("İş ücreti", fmtMoney(revenue), "Teslim edilen işler (RPT hariç)", "wallet", "amber") +
+    stat("RPT iş ücreti", fmtMoney(rptRevenue), delivered.filter(isRpt).length + " RPT iş · ayrı tutulur", "wallet", "rose") +
     stat("Zamanında teslim", onTimeRate == null ? "—" : "%" + onTimeRate, "Ortalama üretim " + fmtDays(avg), "clock", "purple") +
     stat("RPT oranı", remakeRate == null ? "—" : "%" + remakeRate, remakeCount + " iş · " + label.toLocaleLowerCase("tr-TR"), "circled", "amber") + "</div>" +
     '<div class="report-grid">' +
@@ -684,8 +699,8 @@ function renderReports() {
     qualityTable("Teslim ve kalite · teknisyene göre", label + " · RPT önceki işin teknisyenine yazılır", qualityRows(delivered, received, (job) => job.owner, remakeOwner)) +
     workloadPanel() +
     '<section class="panel feature-card span-2"><div class="panel-head"><div><h2>Son 6 ay</h2><p>Aylık gelen ve teslim edilen iş sayısı</p></div></div><div class="pad">' + trend + "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Kliniğe göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.clinic).slice(0, 10), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount)) + "</div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>İş türüne göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.type), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount) + (r.rpt ? " · RPT " + fmtMoney(r.rpt) : "")) + "</div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Kliniğe göre</h2><p>' + label + " · teslim edilen</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.clinic).slice(0, 10), "amount", (r) => r.count + " iş · " + fmtMoney(r.amount) + (r.rpt ? " · RPT " + fmtMoney(r.rpt) : "")) + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Teknisyene göre</h2><p>' + label + " · teslim edilen üye</p></div></div><div class=\"pad\">" + bars(groupBy(delivered, (job) => job.owner).sort((a, b) => b.units - a.units), "units", (r) => r.units + " üye · " + r.count + " iş") + "</div></section>" +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Aktif işler aşamaya göre</h2><p>Şu anki üretim yükü</p></div></div><div class="pad">' +
     bars(boardColumns.map((col) => ({ label: col.label, count: jobs.filter((job) => openStatus(job) && col.match.includes(job.status)).length })).filter((r) => r.count), "count", (r) => r.count + " iş") + "</div></section></div>";
@@ -918,12 +933,15 @@ function printDelivery(list) {
   const groups = new Map();
   for (const job of list) { const k = job.clinic || "Klinik belirtilmemiş"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(job); }
   const pages = [...groups].map(([clinic, items]) => {
-    const total = items.reduce((sum, job) => sum + (jobAmount(job) || 0), 0);
+    const total = items.reduce((sum, job) => sum + normalAmount(job), 0);
+    const rptTotal = items.reduce((sum, job) => sum + rptAmount(job), 0);
+    const rptCount = items.filter(isRpt).length;
     return '<section class="p-page">' + printHeader("Teslim İrsaliyesi") + '<p class="p-to"><b>Teslim edilen:</b> ' + escapeHtml(clinic) + "</p>" +
       '<table class="p-table p-list"><thead><tr><th>İş no</th><th>Hasta / iş</th><th>Hekim</th><th>İş türü</th><th>Üye</th><th>Tutar</th></tr></thead><tbody>' +
-      items.map((job) => { const a = jobAmount(job); return "<tr><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.implant ? '<br><small>' + escapeHtml(Platform.implantSummary(job.implant)) + "</small>" : "") + (job.remake ? " (RPT)" : "") +
+      items.map((job) => { const a = jobAmount(job); return "<tr" + (isRpt(job) ? ' class="p-rpt"' : "") + "><td>#" + job.id + "</td><td>" + escapeHtml(jobTitle(job)) + "</td><td>" + escapeHtml(job.doctor || "") + "</td><td>" + escapeHtml(job.type || "") + (job.implant ? '<br><small>' + escapeHtml(Platform.implantSummary(job.implant)) + "</small>" : "") + (job.remake ? " (RPT)" : "") +
         "</td><td>" + escapeHtml(job.units || "") + "</td><td>" + (a != null ? fmtMoney(a) : "") + "</td></tr>"; }).join("") +
-      '</tbody><tfoot><tr><th colspan="5">Toplam (' + items.length + " iş)</th><th>" + fmtMoney(total) + "</th></tr></tfoot></table>" +
+      '</tbody><tfoot><tr><th colspan="5">İş ücreti (' + (items.length - rptCount) + " iş)</th><th>" + fmtMoney(total) + "</th></tr>" +
+      (rptCount ? '<tr class="p-rpt"><th colspan="5">RPT iş ücreti (' + rptCount + " iş)</th><th>" + fmtMoney(rptTotal) + "</th></tr>" : "") + "</tfoot></table>" +
       '<div class="p-sign"><div>Teslim eden</div><div>Teslim alan</div></div></section>';
   }).join("");
   printHtml(pages);
@@ -934,9 +952,11 @@ function printStatement(key) {
   const book = ledger(key);
   printHtml(printHeader("Cari Hesap Ekstresi") + '<p class="p-to"><b>' + escapeHtml(clinic.name) + "</b>" + (S().clinics[key]?.address ? "<br>" + escapeHtml(S().clinics[key].address) : "") + "</p>" +
     '<table class="p-table p-ledger"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="num">Borç</th><th class="num">Alacak</th><th class="num">Bakiye</th></tr></thead><tbody>' +
-    book.entries.map((e) => "<tr><td>" + displayDate(e.date) + "</td><td>" + escapeHtml(e.desc) + '</td><td class="num">' + (e.kind === "job" ? (e.debit == null ? "Fiyatsız" : fmtMoney(e.debit)) : "") +
+    book.entries.map((e) => "<tr" + (e.rpt ? ' class="p-rpt"' : "") + "><td>" + displayDate(e.date) + "</td><td>" + escapeHtml(e.desc) + '</td><td class="num">' + (e.kind === "job" ? (e.debit == null ? "Fiyatsız" : fmtMoney(e.debit)) : "") +
       '</td><td class="num">' + (e.credit ? fmtMoney(e.credit) : "") + '</td><td class="num">' + fmtMoney(e.balance) + "</td></tr>").join("") +
-    '</tbody><tfoot><tr><th colspan="2">Toplam</th><th class="num">' + fmtMoney(book.debit) + '</th><th class="num">' + fmtMoney(book.credit) + '</th><th class="num">' + fmtMoney(book.balance) + "</th></tr></tfoot></table>");
+    '</tbody><tfoot><tr><th colspan="2">İş ücreti</th><th class="num">' + fmtMoney(book.debit) + '</th><th class="num">' + fmtMoney(book.credit) + '</th><th class="num"></th></tr>' +
+    (book.rptDebit || book.rptCredit ? '<tr class="p-rpt"><th colspan="2">RPT iş ücreti</th><th class="num">' + fmtMoney(book.rptDebit) + '</th><th class="num">' + fmtMoney(book.rptCredit) + '</th><th class="num"></th></tr>' : "") +
+    '<tr><th colspan="4">Bakiye</th><th class="num">' + fmtMoney(book.balance) + "</th></tr></tfoot></table>");
 }
 
 /* ---------- Pano eki: genel bakışa trend ---------- */
@@ -956,7 +976,7 @@ function renderDashExtra() {
   const loadByClinic = groupBy(jobs.filter(openStatus), (j) => j.clinic).sort((a, b) => b.count - a.count).slice(0, 5);
   const late = jobs.filter((j) => openStatus(j) && j.due && j.due < today).length;
   const month = today.slice(0, 7);
-  const monthRevenue = jobs.filter((j) => j.status === "teslim" && deliveredDate(j).startsWith(month)).reduce((s, j) => s + (jobAmount(j) || 0), 0);
+  const monthRevenue = jobs.filter((j) => j.status === "teslim" && deliveredDate(j).startsWith(month)).reduce((s, j) => s + normalAmount(j), 0);
   box.innerHTML = '<section class="panel feature-card"><div class="panel-head"><div><h2>Haftalık akış</h2><p>Son 8 hafta gelen ve teslim edilen iş</p></div><a class="text-button" href="#raporlar">Raporlar ' + svg("chevron") + "</a></div>" +
     '<div class="pad"><div class="trend compact" role="img" aria-label="Son 8 hafta iş akışı">' + weeks.map((w) => '<div class="trend-col" title="' + w.label + " haftası: " + w.in + " gelen, " + w.out + ' teslim"><div class="trend-bars"><span class="t-in" style="height:' + (w.in / max * 100).toFixed(1) + '%"><i>' + (w.in || "") + '</i></span><span class="t-out" style="height:' + (w.out / max * 100).toFixed(1) + '%"><i>' + (w.out || "") + "</i></span></div><small>" + w.label + "</small></div>").join("") +
     '</div><ul class="calendar-legend legend-inline"><li class="lg-in">Gelen</li><li class="lg-out">Teslim</li></ul></div></section>' +
