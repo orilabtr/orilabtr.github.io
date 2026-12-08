@@ -149,9 +149,21 @@ function stageMessage(j) {
    Dosyalar 1,8 MB'lık parçalara bölünür; tarama dosyaları gzip ile sıkıştırılır. */
 const FILE_MAX = 25 * 1024 * 1024;
 const STORE_LIMIT = 480 * 1024 * 1024; // ücretsiz D1 veritabanı sınırı 500 MB
+const R2_LIMIT = 9.5 * 1024 * 1024 * 1024; // ücretsiz R2: 10 GB
+const R2_MARK = -1; // file_meta.chunks = -1 → dosya R2'de
+const storeLimit = (env) => (env.FILES ? R2_LIMIT : STORE_LIMIT);
 const CHUNK = 1800 * 1024;
 const NO_GZIP = /\.(jpe?g|png|webp|heic|heif|gif|zip|rar|7z|mp4|mov|3mf|pdf)$/i;
 async function storePut(env, key, buf, name) {
+  if (env.FILES) { // R2: sıkıştırma yok (işlemci sınırına takılmaz), tek parça
+    const used = await env.FILESDB.prepare("SELECT COALESCE(SUM(stored), 0) AS n FROM file_meta").first();
+    if ((used?.n || 0) + buf.byteLength > R2_LIMIT) throw new ApiError("Dosya alanı doldu. Eski işlerin dosyalarını silerek yer açın.", 507);
+    await env.FILES.put(key, buf);
+    try {
+      await env.FILESDB.prepare("INSERT INTO file_meta (key, size, stored, gzip, chunks, createdAt) VALUES (?, ?, ?, 0, ?, ?)").bind(key, buf.byteLength, buf.byteLength, R2_MARK, now()).run();
+    } catch (e) { await env.FILES.delete(key); throw e; }
+    return;
+  }
   let data = new Uint8Array(buf);
   let gz = 0;
   if (!NO_GZIP.test(name)) {
@@ -169,6 +181,10 @@ async function storePut(env, key, buf, name) {
 async function storeGet(env, key) {
   const meta = await env.FILESDB.prepare("SELECT gzip, chunks, size FROM file_meta WHERE key = ?").bind(key).first();
   if (!meta) return null;
+  if (meta.chunks === R2_MARK) {
+    const obj = env.FILES && await env.FILES.get(key);
+    return obj ? { body: obj.body, size: meta.size } : null;
+  }
   // Parçalar tek tek okunur; büyük dosyada bellek sınırı aşılmaz
   let idx = 0;
   let body = new ReadableStream({
@@ -187,6 +203,7 @@ async function purgeFiles(env, j) {
   for (const f of j.files || []) { if (!ownKey(j, f.key)) continue; try { await storeDelete(env, f.key); } catch (e) { console.error("file purge", e?.message); } }
 }
 async function storeDelete(env, key) {
+  if (env.FILES) await env.FILES.delete(key);
   await env.FILESDB.batch([env.FILESDB.prepare("DELETE FROM file_chunks WHERE key = ?").bind(key), env.FILESDB.prepare("DELETE FROM file_meta WHERE key = ?").bind(key)]);
 }
 const ownKey = (j, key) => typeof key === "string" && key.startsWith("j" + j.id + "/");
@@ -757,7 +774,7 @@ const actions = {
   async fileUsage(store, me, a, env) {
     requireLab(me);
     const r = env.FILESDB ? await env.FILESDB.prepare("SELECT COALESCE(SUM(stored), 0) AS used, COUNT(*) AS files FROM file_meta").first() : null;
-    return { used: r?.used || 0, files: r?.files || 0, limit: STORE_LIMIT };
+    return { used: r?.used || 0, files: r?.files || 0, limit: storeLimit(env) };
   },
   async setDoctors(store, me, a) {
     let target = me.org;
