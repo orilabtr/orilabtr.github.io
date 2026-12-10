@@ -86,7 +86,7 @@
 .seg input, .check-line input { accent-color: var(--teal); width: 17px; height: 17px; margin: 0; }
 .check-line { display: flex !important; align-items: center; gap: 9px; min-height: 40px; font-weight: 600 !important; }
 .clinic-chart { margin-top: 0; }
-.clinic-chart .tooth { width: 28px; height: 34px; font-size: 11px; }
+.clinic-chart .tooth { max-width: 34px; height: 36px; font-size: 11px; }
 .new-job .dialog-footer { margin: 18px -20px -20px; }
 .clinic-dialog { width: min(720px, calc(100% - 24px)); }
 .clinic-dialog .dialog-body { display: grid; gap: 14px; padding-bottom: 22px; }
@@ -120,7 +120,7 @@
   .callout .secondary, .callout .primary { margin-left: 0; }
   .live-list { padding-inline: 12px; }
 }
-@media (max-width: 420px) { .nj-row { grid-template-columns: minmax(0, 1fr); } .clinic-chart .tooth { width: 26px; } }
+@media (max-width: 420px) { .nj-row { grid-template-columns: minmax(0, 1fr); } .clinic-chart .tooth { height: 38px; font-size: 9.5px; } }
 .clinic-dialog .thread-form { flex-direction: row; max-height: none; }
 
 /* Aynı işi tekrar gönder */

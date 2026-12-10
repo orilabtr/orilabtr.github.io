@@ -469,7 +469,8 @@ function setCustomType() {
 function syncMaterial(value) {
   const list = Platform.materialsFor(controls.type.value);
   const keep = value ?? controls.material.value;
-  controls.material.innerHTML = Platform.materialOptions(controls.type.value, list.includes(keep) ? keep : "");
+  // Kayıttan gelen değer (value) listede olmasa da korunur; tür değişince geçersiz değer temizlenir
+  controls.material.innerHTML = Platform.materialOptions(controls.type.value, value != null || list.includes(keep) ? keep : "");
   $("#material-label").hidden = !list.length;
 }
 
@@ -575,6 +576,7 @@ async function openJob(id, source) {
   syncJobActions();
   submissionKey = job ? "" : crypto.randomUUID();
   form.reset();
+  $("#type-select").innerHTML = '<option value="">Seçilmedi</option>' + Platform.workTypeOptions("", Platform.frequentTypes(jobs)) + '<option value="__custom">Diğer</option>';
   showFormError("");
   const title = $("#dialog-title");
   title.textContent = job ? jobTitle(job) : "Yeni iş kaydı";

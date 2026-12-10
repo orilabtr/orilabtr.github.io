@@ -222,7 +222,7 @@
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +
       '<label>Hekim<input name="doctor" required maxlength="80" list="nj-doctors" autocomplete="off" placeholder="Hekim seçin veya yazın"><datalist id="nj-doctors">' + clinicDoctors().map((d) => '<option value="' + esc(d) + '">').join("") + "</datalist></label>" +
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
-      '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
+      '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions("", Platform.frequentTypes(Platform.jobsOfClinic(orgId))) + '<option value="__other">Diğer</option></select></label>' +
       '<label id="nj-material" hidden>Ek malzeme<select name="material"></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
@@ -276,7 +276,7 @@
   function syncNjMaterial(value) {
     const form = $("#new-job"); if (!form) return;
     const t = form.elements.type.value, list = Platform.materialsFor(t);
-    form.elements.material.innerHTML = Platform.materialOptions(t, list.includes(value) ? value : "");
+    form.elements.material.innerHTML = Platform.materialOptions(t, value && list.length ? value : "");
     $("#nj-material").hidden = !list.length;
   }
 

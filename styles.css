@@ -431,10 +431,18 @@ td { border-top: 1px solid #ece9f3; vertical-align: middle; font-size: 12px; }
 /* İş diyaloğu eklentileri */
 .tooth-toggle { margin-top: 12px; }
 .tooth-toggle svg { width: 16px; height: 16px; }
-.tooth-chart { margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; overflow-x: auto; }
-.tooth-row { display: flex; gap: 3px; justify-content: center; min-width: 470px; }
+.tooth-chart { margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.tooth-row { display: flex; gap: 3px; justify-content: center; }
 .tooth-row + .tooth-row { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #d4cee4; }
-.tooth { width: 26px; height: 30px; padding: 0; border: 1px solid #d8d2e7; border-radius: 6px 6px 9px 9px; background: #fbfcfd; color: #394176; font-size: 10.5px; font-weight: 700; }
+.tooth { flex: 1 1 0; min-width: 0; max-width: 30px; height: 30px; padding: 0; border: 1px solid #d8d2e7; border-radius: 6px 6px 9px 9px; background: #fbfcfd; color: #394176; font-size: 10.5px; font-weight: 700; touch-action: manipulation; font-variant-numeric: tabular-nums; }
+.tooth-mid { flex: 0 0 2px; }
+@media (max-width: 480px) {
+  .tooth-chart { padding: 8px 6px; }
+  .tooth-row { gap: 2px; }
+  .tooth { height: 34px; font-size: 9.5px; letter-spacing: -.02em; border-radius: 5px 5px 8px 8px; }
+  .tooth-chart .tooth-row + .tooth-row .tooth { border-radius: 8px 8px 5px 5px; }
+  .tooth-chart .tooth-mid { margin: 0 2px; }
+}
 .tooth-row + .tooth-row .tooth { border-radius: 9px 9px 6px 6px; }
 .tooth:hover { border-color: #8776b5; }
 .tooth[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
