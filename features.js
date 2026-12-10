@@ -634,11 +634,11 @@ function priceSections() {
   const known = new Set(Platform.WORK_TYPES.flatMap((t) => [t, ...aliasesOf(t)]));
   const sections = Platform.WORK_TYPE_GROUPS.map(([group, list]) => ({ group, rows: list.map((type) => ({ type, key: type, aliases: aliasesOf(type) })) }));
   const materials = [...new Set(Platform.WORK_TYPES.flatMap((t) => Platform.materialsFor(t)))];
-  sections.push({ group: "Ek malzeme · iş başına ek ücret", material: true, rows: materials.map((m) => ({ type: m, key: MATERIAL_PRICE + m, aliases: [],
+  sections.push({ group: "Ek malzeme", material: true, rows: materials.map((m) => ({ type: m, key: MATERIAL_PRICE + m, aliases: [],
     uses: Platform.WORK_TYPES.filter((t) => Platform.materialsFor(t).includes(m)) })) });
   const other = [...new Set([...Object.keys(S().prices), ...jobs.map((job) => job.type).filter(Boolean)])]
     .filter((t) => !known.has(t) && !t.startsWith(MATERIAL_PRICE)).sort((a, b) => a.localeCompare(b, "tr"));
-  if (other.length) sections.push({ group: "Diğer · kayıtlı işlerden", rows: other.map((type) => ({ type, key: type, aliases: [] })) });
+  if (other.length) sections.push({ group: "Diğer", rows: other.map((type) => ({ type, key: type, aliases: [] })) });
   return sections;
 }
 function renderPrices() {
@@ -647,8 +647,8 @@ function renderPrices() {
   const q = searchKey(priceQuery);
   const priceOf = (map, row) => { for (const k of [row.key, ...row.aliases]) if (map[k] != null && map[k] !== "") return [map[k], k]; return ["", ""]; };
   const input = (attr, row, map, placeholder, label) => {
-    const [value, from] = priceOf(map, row);
-    return '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(row.type) + " " + label + '</span><input type="number" min="0" step="10" inputmode="decimal" ' + attr + '="' + escapeHtml(row.key) + '" value="' + escapeHtml(value) + '" placeholder="' + placeholder + '"' + (from && from !== row.key ? ' title="Eski addan: ' + escapeHtml(from) + '"' : "") + "><i>₺</i></label></td>";
+    const [value] = priceOf(map, row);
+    return '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(row.type) + " " + label + '</span><input type="number" min="0" step="10" inputmode="decimal" ' + attr + '="' + escapeHtml(row.key) + '" value="' + escapeHtml(value) + '" placeholder="' + placeholder + '"><i>₺</i></label></td>';
   };
   let shown = 0;
   const body = priceSections().map((section) => {
@@ -665,12 +665,11 @@ function renderPrices() {
     const visible = !q || section.rows.some((row, i) => !rows[i].includes("hidden>"));
     return '<tr class="price-group" data-price-group' + (visible ? "" : " hidden") + '><th colspan="' + (key ? 3 : 2) + '" scope="rowgroup">' + escapeHtml(section.group) + "</th></tr>" + rows.join("");
   }).join("");
-  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2><p>Üye / adet başına fiyat girin. İş tutarı = (birim fiyat × üye sayısı + ek malzeme) − klinik iskontosu. Değişiklikler otomatik kaydedilir.</p></div>' +
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2></div>' +
     '<label class="select-filter wide"><span data-icon="users">' + fxSvg("users") + '</span><select id="price-clinic" aria-label="Kliniğe özel fiyat"><option value="">Kliniğe özel fiyat: seçilmedi</option>' + clinicOptionsHtml(priceClinic) + "</select></label></div>" +
-    '<label class="search price-search"><span data-icon="search">' + svg("search") + '</span><input type="search" id="price-search" placeholder="İş türü, eski ad veya malzeme ara (örn. zirkon, bar, plak)" value="' + escapeHtml(priceQuery) + '" aria-label="Fiyat listesinde ara" autocomplete="off"></label>' +
-    '<p class="small-empty" id="price-empty"' + (shown ? " hidden" : "") + ">Aramanıza uyan iş türü yok. Yeni türler iş kaydında “Diğer” seçilerek eklenir ve burada otomatik görünür.</p>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>İş türü</th><th class="num">Liste fiyatı</th>' + (key ? '<th class="num">' + escapeHtml(priceClinic) + " özel</th>" : "") + "</tr></thead><tbody>" + body + "</tbody></table></div>" +
-    '<div class="table-footer"><span>Tüm iş türleri ve ek malzemeler listelenir. Eski adlarla girilmiş fiyatlar yeni adın satırında görünür; o adla kayıtlı eski işler kendi fiyatıyla hesaplanır.</span></div></section>';
+    '<label class="search price-search"><span data-icon="search">' + svg("search") + '</span><input type="search" id="price-search" placeholder="Ara" value="' + escapeHtml(priceQuery) + '" aria-label="Fiyat listesinde ara" autocomplete="off"></label>' +
+    '<p class="small-empty" id="price-empty"' + (shown ? " hidden" : "") + ">Sonuç bulunamadı.</p>" +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>İş türü</th><th class="num">Liste fiyatı</th>' + (key ? '<th class="num">' + escapeHtml(priceClinic) + " özel</th>" : "") + "</tr></thead><tbody>" + body + "</tbody></table></div></section>";
 }
 /** Arama: tabloyu yeniden çizmeden satırları gizler/gösterir (yazarken odak kaybolmaz) */
 function filterPrices(value) {
