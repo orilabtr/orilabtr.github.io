@@ -41,10 +41,11 @@ const Platform = (() => {
     ["Sabit protez · diş üstü", ["Diş üstü zirkon", "Monolitik zirkon", "E.max", "Lamine veneer", "Metal destekli porselen", "Lazer sinter metal porselen",
       "İnley / Onley", "Endokron", "Maryland", "Post-core", "Teleskop kron", "Hassas tutuculu kron"]],
     ["İmplant üstü sabit · tek diş ve köprü", ["İmplant üstü zirkon", "İmplant üstü E.max", "İmplant üstü metal porselen", "Kişiye özel abutment"]],
-    ["İmplant üstü sabit · tam çene", ["Monolitik zirkon tam çene", "All-on-4 / All-on-6 hibrit", "İmplant üstü hibrit"]],
-    ["İmplant üstü barlı", ["Barlı overdenture", "Bar üstü zirkon köprü", "Toronto köprü", "Sadece bar"]],
-    ["İmplant üstü hareketli · overdenture", ["Overdenture"]],
-    ["Sadece alt yapı · diş yok", ["Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
+    ["İmplant üstü sabit · tam çene", ["Toronto köprü", "Bar üstü zirkon köprü", "Monolitik zirkon tam çene", "All-on-4 / All-on-6 hibrit", "İmplant üstü hibrit"]],
+    // Bir tür birden çok grupta olabilir (barlı işler kendi gruplarında da durur); WORK_TYPES tekildir
+    ["İmplant üstü barlı", ["Barlı overdenture", "Bar üstü zirkon köprü", "Toronto köprü", "Monolitik zirkon tam çene", "Sadece bar"]],
+    ["İmplant üstü hareketli · overdenture", ["Overdenture", "Barlı overdenture"]],
+    ["Sadece alt yapı · diş yok", ["Sadece bar", "Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
     ["Hareketli protez", ["Total protez", "İmmediat protez", "Bölümlü protez", "Akrilik bölümlü protez", "Esnek protez", "Hassas tutuculu protez",
       "Teleskopik protez", "Tamir / Besleme"]],
     ["Geçici", ["Diş üstü geçici", "İmplant üstü geçici"]],
@@ -68,11 +69,11 @@ const Platform = (() => {
   const canonicalType = (t) => TYPE_ALIASES[t] || t;
   /** Fiyat aramak için bir türün tüm adları (yeni ad + eski adlar) */
   const typeKeys = (t) => { const c = canonicalType(t); return [...new Set([t, c, ...Object.keys(TYPE_ALIASES).filter((k) => TYPE_ALIASES[k] === c)])]; };
-  const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
+  const WORK_TYPES = [...new Set(WORK_TYPE_GROUPS.flatMap(([, list]) => list))];
   /* Bar / overdenture işlerinde ek malzeme seçimi (barlı mı barsız mı burada belirlenir) */
   const BAR_MATERIALS = ["Titanyum bar", "Kobalt-krom bar", "Zirkon bar", "PEEK bar"];
   // Barlı işler "İmplant üstü barlı" grubundan seçilir; Overdenture yalnızca barsız (eski kayıtlardaki bar malzemesi korunur)
-  const MATERIALS = { "Overdenture": ["Barsız · locator / top"], "Barlı overdenture": BAR_MATERIALS, "Bar üstü zirkon köprü": BAR_MATERIALS, "Toronto köprü": BAR_MATERIALS, "Sadece bar": BAR_MATERIALS };
+  const MATERIALS = { "Overdenture": ["Barsız · locator / top"], "Barlı overdenture": BAR_MATERIALS, "Bar üstü zirkon köprü": BAR_MATERIALS, "Toronto köprü": BAR_MATERIALS, "Monolitik zirkon tam çene": BAR_MATERIALS, "Sadece bar": BAR_MATERIALS };
   /** Bu iş türü için malzeme seçenekleri (yoksa boş liste) */
   const materialsFor = (t) => MATERIALS[canonicalType(t)] || [];
   /** Serbest metindeki bar malzemesini listedeki ada çevirir ("titanyum" → "Titanyum bar") */
@@ -102,10 +103,12 @@ const Platform = (() => {
     return [...counts].sort((a, b) => b[1] - a[1] || WORK_TYPES.indexOf(a[0]) - WORK_TYPES.indexOf(b[0])).slice(0, n).map(([t]) => t);
   };
   /** İş türü seçenekleri; sık kullanılanlar en üstte, ardından gruplar */
-  const workTypeOptions = (selected, top = []) => (selected = canonicalType(selected),
-    top.map((t) => "<option>" + t + "</option>").join("") +
-    WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' +
-      list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join(""));
+  const workTypeOptions = (selected, top = []) => {
+    let pending = canonicalType(selected); // birden çok grupta olan tür yalnızca ilk yerinde seçili işaretlenir
+    const opt = (t) => { const on = t === pending; if (on) pending = null; return "<option" + (on ? " selected" : "") + ">" + t + "</option>"; };
+    return top.map((t) => "<option>" + t + "</option>").join("") +
+      WORK_TYPE_GROUPS.map(([group, list]) => '<optgroup label="' + group + '">' + list.map(opt).join("") + "</optgroup>").join("");
+  };
 
   /* --- İş türüne göre aşama anlatımı ve animasyon ---
      Her işin üretimi farklıdır: total protezde dişler dizilir, implantta üst yapı hazırlanır, plak termoformla basılır. */
@@ -493,6 +496,29 @@ const Platform = (() => {
   const deleteJobByLab = (labId, id, version) => call("deleteJobByLab", { id, version });
   const clinicAction = (clinicOrgId, id, action, note, _name, extra = {}) => call("clinicAction", { ...extra, id, action, note });
 
+  /* --- Bitiş anı ve gecikme ---
+     Laboratuvar işi "Teslime hazır" yaptığı an iş bitmiş sayılır; klinik geç teslim alsa da gecikme sayılmaz. */
+  const FINISHED = new Set(["hazir", "teslim", "red"]);
+  /** İşin bittiği an (ISO): son "Teslime hazır" kaydı; hazır kaydı yoksa teslim kaydı; bitmemişse "" */
+  function readyAt(j) {
+    if (!j || !["hazir", "teslim"].includes(j.status)) return "";
+    const hist = j.history || (j.id != null ? job(j.id)?.history : null) || [];
+    for (let i = hist.length - 1; i >= 0; i--) if (hist[i]?.status === "hazir") return String(hist[i].at || "");
+    for (let i = hist.length - 1; i >= 0; i--) if (hist[i]?.status === "teslim") return String(hist[i].at || "");
+    return "";
+  }
+  /** "Bugün 14:30", "Dün 09:10", "8 Ara 16:05" */
+  function dayTime(ts) {
+    const d = new Date(ts);
+    if (isNaN(d)) return "";
+    const day = (x) => x.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
+    const now = new Date(), yesterday = new Date(now - 864e5);
+    const prefix = day(d) === day(now) ? "Bugün" : day(d) === day(yesterday) ? "Dün" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" });
+    return prefix + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  }
+  /** Bitim tarihi geçmiş ve hâlâ bitmemiş iş (today: "YYYY-AA-GG") */
+  const isLate = (j, today) => !!(j?.due && j.due < today && !FINISHED.has(j.status));
+
   /* --- Aşama ilerleme (sinter / kazıma geri sayımı) --- */
   function stageProgress(j, at = Date.now()) {
     const meta = STAGES[j.status];
@@ -511,7 +537,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, frequentTypes, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, frequentTypes, readyAt, isLate, dayTime, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, sessions, endSession, endUserSessions, RPT_CAUSES, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };

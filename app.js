@@ -201,7 +201,7 @@ function showConnection() {
 function renderMetrics() {
   const active = jobs.filter(openStatus);
   const todayJobs = active.filter((job) => job.due === today);
-  const overdue = active.filter((job) => job.due && job.due < today);
+  const overdue = active.filter((job) => Platform.isLate(job, today));
   const tiles = [
     ["active", "Aktif işler", active.length, "Teslimat bekleyen işler", "clipboard", "mint"],
     ["tasarim", "Tasarımda", active.filter((job) => job.status === "tasarim").length, "Tasarım aşamasında", "design", "rose"],
@@ -250,12 +250,14 @@ function renderJobs() {
   const focusedJob = $("#jobs").contains(document.activeElement) ? document.activeElement.dataset.job : null;
   $("#jobs").innerHTML = visible.map((job) => {
     const date = temporaryView ? job.trial : job.due;
-    const late = temporaryView ? trialIsLate(job) : openStatus(job) && job.due && job.due < today;
+    const late = temporaryView ? trialIsLate(job) : Platform.isLate(job, today);
     let otherDate = "";
     if (temporaryView && job.due) otherDate = "Bitim · " + displayDate(job.due);
     if (!temporaryView && openStatus(job) && hasTemporary(job) && job.trial) {
       otherDate = "Geçici prova · " + displayDate(job.trial);
     }
+    const doneAt = !temporaryView && job.status === "hazir" ? Platform.readyAt(job) : "";
+    if (doneAt) otherDate = "Hazır · " + Platform.dayTime(doneAt);
     return '<tr class="job-row' + (isUrgent(job) && openStatus(job) ? " is-urgent" : "") + '"><td><span class="cell-main case">' + escapeHtml(jobTitle(job)) +
       '</span><span class="cell-tags">' + jobTags(job) + '</span></td><td><span class="cell-main">' + escapeHtml(typeName(job)) + '</span>' +
       (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + '</span>' : '') +

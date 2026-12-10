@@ -252,6 +252,8 @@ const deliveredDate = (job) => {
   deliveredMemo.set(memoKey, out);
   return out;
 };
+/** İşin bittiği gün: laboratuvarın "Teslime hazır" yaptığı gün (klinik geç teslim alsa da); kayıt yoksa teslim günü */
+const finishedDate = (job) => { const at = Platform.readyAt({ ...job, history: job.history || Platform.job(job.id)?.history }); return at ? istanbulDay(at) : deliveredDate(job); };
 const num = (value) => { const n = Number(String(value).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
 function unitPrice(clinic, type) {
@@ -437,7 +439,8 @@ function renderBoard() {
     '<div class="board" id="board">' + columns + "</div></section>";
 }
 function boardCard(job) {
-  const late = job.due && job.due < today;
+  const late = Platform.isLate(job, today);
+  const doneAt = job.status === "hazir" ? Platform.readyAt(job) : "";
   const next = boardNext(job.status, job);
   const amount = jobAmount(job);
   return '<article class="board-card' + (late ? " is-late" : "") + (isUrgent(job) ? " is-urgent" : "") + '" draggable="true" data-card="' + job.id + '">' +
@@ -445,7 +448,7 @@ function boardCard(job) {
     '<span class="cell-sub">' + escapeHtml([job.type, job.units ? job.units + " üye" : "", job.shade].filter(Boolean).join(" · ")) + "</span>" +
     (job.clinic || job.doctor ? '<span class="cell-sub">' + escapeHtml([job.clinic, job.doctor].filter(Boolean).join(" · ")) + "</span>" : "") +
     (job.source === "clinic" ? '<span class="src-tag">Klinikten geldi</span>' : "") + "</button>" +
-    '<footer><span class="board-date' + (late ? " date-late" : "") + '">' + (job.due ? (late ? "Gecikti · " : "Bitim · ") + displayDate(job.due) : "Tarih yok") + "</span>" +
+    '<footer><span class="board-date' + (late ? " date-late" : "") + '">' + (doneAt ? "Hazır · " + Platform.dayTime(doneAt) : job.due ? (late ? "Gecikti · " : "Bitim · ") + displayDate(job.due) : "Tarih yok") + "</span>" +
     (job.status !== boardColumns.find((column) => column.match.includes(job.status))?.key ? '<span class="badge status-' + job.status + '">' + statuses[job.status] + "</span>" : "") +
     (job.owner ? '<span class="avatar" title="Teknisyen: ' + escapeHtml(job.owner) + '">' + escapeHtml(job.owner.slice(0, 2).toLocaleUpperCase("tr-TR")) + "</span>" : "") +
     (amount != null ? '<span class="board-amount">' + fmtMoney(amount) + "</span>" : "") + waButton(job) +
@@ -696,6 +699,9 @@ function savePriceInput(input) {
     S().clinicPrices[key] ||= {};
     if (value == null) delete S().clinicPrices[key][input.dataset.special]; else S().clinicPrices[key][input.dataset.special] = value;
   }
+  // Aynı tür birden çok grupta listelenir; öteki satırlardaki kutu da güncellenir
+  const attr = input.dataset.price ? "data-price" : "data-special";
+  for (const twin of document.querySelectorAll("[" + attr + "]")) if (twin !== input && twin.getAttribute(attr) === input.getAttribute(attr)) twin.value = input.value;
   if (localStore.save()) notify("Fiyat kaydedildi.");
 }
 
@@ -728,7 +734,7 @@ function groupBy(list, keyFn) {
   return [...map.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);
 }
 /* ---------- Teslim ve kalite (yalnızca laboratuvar) ---------- */
-const prodDays = (job) => job.received ? Math.max(0, (asDate(deliveredDate(job)) - asDate(job.received)) / 864e5) : null;
+const prodDays = (job) => job.received ? Math.max(0, (asDate(finishedDate(job)) - asDate(job.received)) / 864e5) : null;
 const fmtDays = (d) => d == null ? "—" : d.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " gün";
 const pct = (a, b) => b ? Math.round(a / b * 100) : null;
 /** Yeniden yapım hangi teknisyene yazılır: önceki işin teknisyeni */
@@ -738,7 +744,7 @@ function qualityRows(delivered, received, keyFn, remakeKeyFn) {
   const row = (label) => { const k = label || "Belirtilmedi"; if (!map.has(k)) map.set(k, { label: k, done: 0, dated: 0, onTime: 0, days: [], jobs: 0, remakes: 0 }); return map.get(k); };
   for (const job of delivered) {
     const r = row(keyFn(job)); r.done++;
-    if (job.due) { r.dated++; if (deliveredDate(job) <= job.due) r.onTime++; }
+    if (job.due) { r.dated++; if (finishedDate(job) <= job.due) r.onTime++; }
     const d = prodDays(job); if (d != null && !job.remake) r.days.push(d);
   }
   for (const job of received) { const r = row(job.remake ? remakeKeyFn(job) : keyFn(job)); if (job.remake) r.remakes++; else r.jobs++; }
@@ -761,7 +767,7 @@ function workloadPanel() {
   const map = new Map();
   const row = (name) => { const k = name || "Atanmamış"; if (!map.has(k)) map.set(k, { name: k, active: 0, late: 0, urgent: 0, week: 0, weekUnits: 0, month: 0, monthUnits: 0 }); return map.get(k); };
   for (const job of jobs) {
-    if (openStatus(job)) { const r = row(job.owner); r.active++; if (job.due && job.due < today) r.late++; if (isUrgent(job)) r.urgent++; }
+    if (openStatus(job)) { const r = row(job.owner); r.active++; if (Platform.isLate(job, today)) r.late++; if (isUrgent(job)) r.urgent++; }
     else if (job.status === "teslim") {
       const d = deliveredDate(job);
       if (d >= weekStart || d >= monthStart) {
@@ -816,7 +822,7 @@ function renderReports() {
   const remakeRate = pct(remakeCount, received.length);
   const avg = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null;
   const onTime = delivered.filter((job) => job.due);
-  const onTimeRate = onTime.length ? Math.round(onTime.filter((job) => deliveredDate(job) <= job.due).length / onTime.length * 100) : null;
+  const onTimeRate = onTime.length ? Math.round(onTime.filter((job) => finishedDate(job) <= job.due).length / onTime.length * 100) : null;
   const units = delivered.reduce((sum, job) => sum + (job.units || 1), 0);
   // Son 6 ay trendi
   const months = [];
@@ -1328,7 +1334,7 @@ function renderDashExtra() {
   }
   const max = Math.max(1, ...weeks.flatMap((w) => [w.in, w.out]));
   const loadByClinic = groupBy(jobs.filter(openStatus), (j) => j.clinic).sort((a, b) => b.count - a.count).slice(0, 5);
-  const late = jobs.filter((j) => openStatus(j) && j.due && j.due < today).length;
+  const late = jobs.filter((j) => Platform.isLate(j, today)).length;
   const month = today.slice(0, 7);
   const monthRevenue = jobs.filter((j) => j.status === "teslim" && deliveredDate(j).startsWith(month)).reduce((s, j) => s + normalAmount(j), 0);
   box.innerHTML = '<section class="panel feature-card"><div class="panel-head"><div><h2>Haftalık akış</h2><p>Son 8 hafta gelen ve teslim edilen iş</p></div>' + (canFinance() ? '<a class="text-button" href="#raporlar">Raporlar ' + svg("chevron") + "</a>" : "") + "</div>" +

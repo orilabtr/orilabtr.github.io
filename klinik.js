@@ -37,6 +37,7 @@
 
   let page = "ozet";
   let listFilter = "aktif";
+  let overviewFilter = ""; // ana sayfada seçili durum kutusu (laboratuvar panelindeki gibi liste aynı sayfada açılır)
   let listQuery = "";
   let listDoctor = "";
   let openId = null;
@@ -125,9 +126,10 @@
       metric("Onay bekleyen", waiting, "Laboratuvarın kabul etmesi bekleniyor", "send", "amber", "talep") +
       metric("Prova bekleyen", prova.length, prova.length ? "Sonucu bildirin" : "Bekleyen prova yok", "check", "purple", "prova") +
       metric("Teslime hazır", ready, ready ? "Teslim almayı onaylayın" : "Hazır iş yok", "box", "blue", "hazir") + "</section>" +
-      (readyJobs.length ? '<section class="panel"><div class="panel-head"><div><h2>Teslime hazır işler</h2><p>Laboratuvardan çıkmak üzere; teslim aldığınızda işi açıp onaylayın.</p></div></div><div class="row-list">' +
+      (overviewFilter ? overviewList(jobs) : "") +
+      (readyJobs.length && !overviewFilter ? '<section class="panel"><div class="panel-head"><div><h2>Teslime hazır işler</h2><p>Laboratuvardan çıkmak üzere; teslim aldığınızda işi açıp onaylayın.</p></div></div><div class="row-list">' +
         readyJobs.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
-      (prova.length ? '<section class="panel"><div class="panel-head"><div><h2>Prova sonucunuzu bekleyen işler</h2><p>Onaylayın veya düzeltme isteyin; laboratuvara anında iletilir.</p></div></div><div class="row-list">' +
+      (prova.length && !overviewFilter ? '<section class="panel"><div class="panel-head"><div><h2>Prova sonucunuzu bekleyen işler</h2><p>Onaylayın veya düzeltme isteyin; laboratuvara anında iletilir.</p></div></div><div class="row-list">' +
         prova.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Şu an üretimde</h2><p>Laboratuvar aşamayı değiştirdikçe burası güncellenir</p></div></div><div class="live-list">' +
       (live.length ? live.map((j) => { const st = Live.stageText(j); return '<button type="button" class="live-row" data-open="' + j.id + '">' + Live.icon(j) +
@@ -137,12 +139,20 @@
       '<section class="panel"><div class="panel-head"><div><h2>Son bildirimler</h2><p>Aşama değişiklikleri</p></div><a class="text-button" href="#bildirimler">Tümü ' + ico("chevron") + "</a></div>" +
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section></div>";
   }
+  const METRIC_TITLES = { lab: "Laboratuvarda", talep: "Onay bekleyen", prova: "Prova bekleyen", hazir: "Teslime hazır" };
+  /** Seçili kutunun işleri, ana sayfada kutuların hemen altında */
+  function overviewList(jobs) {
+    const list = jobs.filter(FILTERS[overviewFilter] || isActive);
+    return '<section class="panel" id="ozet-list"><div class="panel-head"><div><h2>' + METRIC_TITLES[overviewFilter] + " · " + list.length + '</h2></div>' +
+      '<button type="button" class="text-button" data-ozet="' + overviewFilter + '">Kapat</button></div><div class="row-list">' +
+      (list.map((j) => rowButton(j)).join("") || '<p class="small-empty pad-x">İş yok.</p>') + "</div></section>";
+  }
   function metric(label, value, hint, icon, color, filter) {
-    return '<button type="button" class="metric" data-goto="' + filter + '" aria-label="' + label + ": " + value + ' iş, listeyi aç"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></button>";
+    return '<button type="button" class="metric" data-ozet="' + filter + '" aria-pressed="' + (overviewFilter === filter) + '" aria-controls="ozet-list" aria-label="' + label + ": " + value + ' iş"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></button>";
   }
   function rowButton(j) {
     return '<button type="button" class="job-line" data-open="' + j.id + '"><span class="jl-main"><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.units ? j.units + " üye" : "", j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
-      '<span class="jl-date">' + (j.due ? "Teslim " + fmtDate(j.due) : "") + "</span>" + badge(j) + ico("chevron") + "</button>";
+      '<span class="jl-date">' + (Platform.readyAt(j) ? "Hazır " + Platform.dayTime(Platform.readyAt(j)) : j.due ? "Teslim " + fmtDate(j.due) : "") + "</span>" + badge(j) + ico("chevron") + "</button>";
   }
   function noteItem(n) {
     return '<li class="note-item' + (n.read ? "" : " unread") + '"><button type="button" data-note="' + n.id + '"' + (n.jobId ? ' data-open="' + n.jobId + '"' : "") + "><i></i><span>" + esc(n.text) + "<small>" + ago(n.at) + "</small></span></button></li>";
@@ -380,6 +390,14 @@
     if (el.dataset.note) Platform.markRead(orgId, el.dataset.note);
     if (el.dataset.open) { $("#bell-panel").hidden = true; $("#bell").setAttribute("aria-expanded", "false"); openDetail(el.dataset.open); }
     if (el.dataset.filter) { listFilter = el.dataset.filter; render(true); }
+    if (el.dataset.ozet) {
+      overviewFilter = overviewFilter === el.dataset.ozet ? "" : el.dataset.ozet;
+      const key = overviewFilter || el.dataset.ozet;
+      render(true);
+      $('#view [data-ozet="' + key + '"].metric')?.focus({ preventScroll: true });
+      if (overviewFilter) $("#ozet-list")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
     if (el.dataset.goto) { listFilter = el.dataset.goto; if (location.hash === "#isler") render(true); else location.hash = "isler"; return; }
     if (el.closest(".side-nav a, .brand")) setMenu(false);
     if (el.matches("[data-close-detail]")) $("#detail").close();
