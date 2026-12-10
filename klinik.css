@@ -126,3 +126,21 @@
 /* Aynı işi tekrar gönder */
 .repeat-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
 .repeat-line small { color: var(--muted, #6b6f80); font-size: 12px; }
+/* Genel bakış: hekim filtresi, tıklanabilir kartlar, sade canlı üretim listesi */
+.ozet-filter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -6px 0 14px; }
+.ozet-filter .select-filter select { max-width: 220px; font-size: 13px; }
+.clinic-metrics .metric { text-align: left; cursor: pointer; }
+.clinic-metrics .metric:focus-visible { outline: 2px solid #6f5ba7; outline-offset: 2px; }
+.live-list { gap: 0; padding: 0 0 6px; }
+.live-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, .9fr) 16px; gap: 12px; align-items: center; width: 100%; padding: 10px 17px; border: 0; border-top: 1px solid #eeebf4; background: transparent; text-align: left; color: inherit; cursor: pointer; }
+.live-row:first-child { border-top: 0; }
+.live-row:hover { background: #f8f7fb; }
+.live-row > svg { width: 15px; height: 15px; color: #7a8c96; }
+.lr-main b, .lr-stage b { display: block; font-size: 13.5px; color: #222956; }
+.lr-main small, .lr-stage small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.lr-stage b { font-weight: 650; color: #3d3a73; }
+@media (max-width: 760px) {
+  .live-row { grid-template-columns: 46px minmax(0, 1fr); padding: 10px 12px; }
+  .live-row .lr-stage { grid-column: 2; }
+  .live-row > svg { display: none; }
+}

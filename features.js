@@ -1088,7 +1088,7 @@ function printJob(job) {
   const teeth = parseTeeth(job.teeth);
   const chart = toothRows.map((row) => '<div class="p-teeth">' + row.map((t, i) => (i === 8 ? '<i class="p-mid"></i>' : "") + '<span class="' + (teeth.has(t) ? "on" : "") + '">' + t + "</span>").join("") + "</div>").join("");
   const amount = jobAmount(job);
-  const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade], ["İmplant", Platform.implantSummary(job.implant)],
+  const rows = [["Klinik", job.clinic], ["Hekim", job.doctor], ["Hasta / İş", jobTitle(job)], ["İş türü", job.type], ["Diş / Bölge", job.teeth], ["Üye / Adet", job.units], ["Renk", job.shade], ["Ek malzeme", Platform.legacyMaterial(job)], ["İmplant", Platform.implantSummary(job.implant)],
     ["Giriş", displayDate(job.received)], ["Prova", job.trial ? displayDate(job.trial) : ""], ["Bitim teslim", job.due ? displayDate(job.due) : ""], ["Aşama", statuses[job.status]],
     ["Öncelik", isUrgent(job) ? "ACİL" : ""], ["RPT", job.remake ? "Evet" + (job.remakeOf ? " (önceki iş #" + job.remakeOf + ")" : "") + (job.remakeCause ? " · " + job.remakeCause : "") + (job.remakeReason ? " · " + job.remakeReason : "") : ""],
     ["Teknisyen", job.owner], ["Tutar", amount != null ? fmtMoney(amount) : ""]].filter(([, v]) => v !== "" && v != null);

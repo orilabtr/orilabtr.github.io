@@ -159,3 +159,13 @@
   .d-path { stroke-dashoffset: 0; }
   .check path { stroke-dashoffset: 0; }
 }
+
+/* Sade görünüm: küçük animasyon, nötr zemin (klinik genel bakış ve iş ayrıntısı) */
+.live-icon { flex: none; display: grid; place-items: center; width: 46px; height: 40px; border-radius: 10px; background: #f3f4f8; overflow: hidden; }
+.live-icon .art { zoom: .42; }
+.live-card.slim { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 8px 12px; border: 1px solid #e6e8ef; background: #f8f9fb; border-radius: 12px; }
+.live-card.slim .art { zoom: .5; }
+.live-card.slim .live-stage { font-size: 14px; }
+.live-card.slim .live-detail { font-size: 12.5px; }
+.live-card.slim.anim-furnace { background: #fdf8f2; border-color: #f1e1cc; }
+@media (max-width: 560px) { .live-card.slim { grid-template-columns: 48px minmax(0, 1fr); } .live-card.slim .art { zoom: .44; } }

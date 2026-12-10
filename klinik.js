@@ -11,7 +11,9 @@
     lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', chevron: '<path d="m9 6 6 6-6 6"/>', x: '<path d="m6 6 12 12M6 18 18 6"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>', logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
-    send: '<path d="m4 12 16-8-6 16-2-6-8-2Z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', check: '<path d="m5 12 5 5L19 8"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'
+    send: '<path d="m4 12 16-8-6 16-2-6-8-2Z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', check: '<path d="m5 12 5 5L19 8"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>'
   };
   const ico = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + K[n] + "</svg>";
   const paint = (root = document) => { for (const n of root.querySelectorAll("[data-k]")) if (!n.firstChild) n.innerHTML = ico(n.dataset.k); };
@@ -55,6 +57,10 @@
   };
   const isProva = (j) => ["prova", "gecici_prova", "gecici_goruldu"].includes(j.status);
   const isActive = (j) => !["teslim", "red"].includes(j.status);
+  const sameDoctor = (j) => !listDoctor || String(j.doctor || "").trim().toLocaleLowerCase("tr-TR") === listDoctor.toLocaleLowerCase("tr-TR");
+  const FILTERS = { aktif: isActive, talep: (j) => j.status === "talep", lab: (j) => isActive(j) && j.status !== "talep", prova: isProva, hazir: (j) => j.status === "hazir", teslim: (j) => j.status === "teslim", tum: () => true };
+  const doctorSelect = (id) => clinicDoctors().length > 1 ? '<label class="select-filter"><span class="sr-only">Hekim</span><select id="' + id + '"><option value="">Tüm hekimler</option>' +
+    clinicDoctors().map((d) => "<option" + (d === listDoctor ? " selected" : "") + ">" + esc(d) + "</option>").join("") + "</select></label>" : "";
   const tags = (j) => '<span class="job-no">#' + j.id + "</span>" + (j.priority === "acil" ? '<span class="tag-urgent">Acil</span>' : "") + (j.remake ? '<span class="tag-remake" role="button" tabindex="0" data-rpt="' + (j.remakeOf || j.id) + '" title="Yeniden yapım' + (j.remakeOf ? " · önceki iş #" + j.remakeOf : "") + '">RPT</span>' : "") + (j.files?.length ? '<span class="tag-files">' + j.files.length + " dosya</span>" : "");
   const badge = (j) => '<span class="badge status-' + esc(j.status) + '">' + esc(stage(j).short) + "</span>";
 
@@ -69,6 +75,7 @@
     yeni: ["Yeni iş gönder", renderNew],
     isler: ["İşler", renderList],
     bildirimler: ["Bildirimler", renderNotifications],
+    ayarlar: ["Ayarlar", renderSettings],
     hesap: ["Klinik hesabı", renderAccount]
   };
 
@@ -86,7 +93,7 @@
     const active = document.activeElement;
     const keepFocus = $("#view").contains(active) && active.matches("input, textarea, select");
     const typed = [...$("#view").querySelectorAll("input:not([type=hidden]):not([type=search]), textarea")].some((i) => i.type === "checkbox" ? false : i.value);
-    const skip = !force && (page === "yeni" || keepFocus || (page === "hesap" && typed));
+    const skip = !force && (page === "yeni" || page === "ayarlar" || keepFocus || (page === "hesap" && typed));
     if (!skip) { $("#view").innerHTML = fn(); paint($("#view")); }
     renderBell();
     $("#side-user").innerHTML = '<div class="su-name">' + esc(S.user.name) + '</div><div class="su-org">' + esc(S.org.name) + '</div><a class="su-out" href="./giris.html?cikis=1">' + ico("logout") + "Çıkış yap</a>";
@@ -100,32 +107,38 @@
   }
 
   function renderOverview() {
-    const jobs = myJobs();
+    const jobs = myJobs().filter(sameDoctor);
     const active = jobs.filter(isActive);
-    const live = active.filter((j) => ["sinter", "kazima", "tasarim", "uretim", "gecici", "gecici_basildi", "gecici_duzeltme"].includes(j.status))
-      .sort((a, b) => (Platform.stageProgress(b) ? 1 : 0) - (Platform.stageProgress(a) ? 1 : 0));
+    const live = active.filter((j) => ["kabul", "sinter", "kazima", "tasarim", "uretim", "gecici", "gecici_basildi", "gecici_duzeltme", "hekim_onay"].includes(j.status));
     const waiting = active.filter((j) => j.status === "talep").length;
     const prova = active.filter(isProva);
-    const ready = active.filter((j) => j.status === "hazir").length;
+    const readyJobs = active.filter((j) => j.status === "hazir");
+    const ready = readyJobs.length;
     const notes = Platform.notificationsOf(orgId).slice(0, 6);
     const noLab = !Platform.labsOf(orgId).length;
+    const docs = doctorSelect("ozet-doctor");
     return hero(esc(S.org.name), "Kliniğinizin tüm işlerini laboratuvarda canlı takip edin.") +
+      (docs ? '<div class="ozet-filter">' + docs + (listDoctor ? '<span class="field-hint">Yalnızca bu hekimin işleri gösteriliyor</span>' : "") + "</div>" : "") +
       (noLab ? '<div class="callout">' + ico("lab") + '<div><strong>Hesabınız bir laboratuvara bağlı değil.</strong><p>Lütfen laboratuvarla iletişime geçin.</p></div></div>' : "") +
       '<section class="metrics clinic-metrics">' +
-      metric("Laboratuvarda", active.filter((j) => j.status !== "talep").length, "Üretimdeki işleriniz", "list", "mint") +
-      metric("Onay bekleyen", waiting, "Laboratuvarın kabul etmesi bekleniyor", "send", "amber") +
-      metric("Prova bekleyen", prova.length, prova.length ? "Sonucu bildirin" : "Bekleyen prova yok", "check", "purple") +
-      metric("Teslime hazır", ready, "Yola çıkmak üzere", "bell", "blue") + "</section>" +
+      metric("Laboratuvarda", active.filter((j) => j.status !== "talep").length, "Üretimdeki işleriniz", "list", "mint", "lab") +
+      metric("Onay bekleyen", waiting, "Laboratuvarın kabul etmesi bekleniyor", "send", "amber", "talep") +
+      metric("Prova bekleyen", prova.length, prova.length ? "Sonucu bildirin" : "Bekleyen prova yok", "check", "purple", "prova") +
+      metric("Teslime hazır", ready, ready ? "Teslim almayı onaylayın" : "Hazır iş yok", "box", "blue", "hazir") + "</section>" +
+      (readyJobs.length ? '<section class="panel"><div class="panel-head"><div><h2>Teslime hazır işler</h2><p>Laboratuvardan çıkmak üzere; teslim aldığınızda işi açıp onaylayın.</p></div></div><div class="row-list">' +
+        readyJobs.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
       (prova.length ? '<section class="panel"><div class="panel-head"><div><h2>Prova sonucunuzu bekleyen işler</h2><p>Onaylayın veya düzeltme isteyin; laboratuvara anında iletilir.</p></div></div><div class="row-list">' +
         prova.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Şu an üretimde</h2><p>Laboratuvar aşamayı değiştirdikçe burası güncellenir</p></div></div><div class="live-list">' +
-      (live.length ? live.map((j) => '<button type="button" class="live-item" data-open="' + j.id + '"><span class="li-head"><span><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.doctor].filter(Boolean).join(" · ")) + "</small></span>" + badge(j) + "</span>" + Live.widget(j, { compact: true }) + "</button>").join("") :
+      (live.length ? live.map((j) => { const st = Live.stageText(j); return '<button type="button" class="live-row" data-open="' + j.id + '">' + Live.icon(j) +
+        '<span class="lr-main"><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
+        '<span class="lr-stage"><b>' + esc(st.label) + "</b>" + (st.detail ? "<small>" + esc(st.detail) + "</small>" : "") + "</span>" + ico("chevron") + "</button>"; }).join("") :
         '<p class="small-empty pad-x">Şu anda üretim aşamasında işiniz yok.</p>') + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Son bildirimler</h2><p>Aşama değişiklikleri</p></div><a class="text-button" href="#bildirimler">Tümü ' + ico("chevron") + "</a></div>" +
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section></div>";
   }
-  function metric(label, value, hint, icon, color) {
-    return '<div class="metric static"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></div>";
+  function metric(label, value, hint, icon, color, filter) {
+    return '<button type="button" class="metric" data-goto="' + filter + '" aria-label="' + label + ": " + value + ' iş, listeyi aç"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></button>";
   }
   function rowButton(j) {
     return '<button type="button" class="job-line" data-open="' + j.id + '"><span class="jl-main"><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.units ? j.units + " üye" : "", j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
@@ -137,13 +150,13 @@
 
   function renderList() {
     const q = listQuery.toLocaleLowerCase("tr-TR");
-    const filters = { aktif: isActive, talep: (j) => j.status === "talep", prova: isProva, teslim: (j) => j.status === "teslim", tum: () => true };
-    const all = myJobs();
-    const list = all.filter(filters[listFilter]).filter((j) => !listDoctor || String(j.doctor || "").trim().toLocaleLowerCase("tr-TR") === listDoctor.toLocaleLowerCase("tr-TR")).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
+    const filters = FILTERS;
+    const all = myJobs().filter(sameDoctor);
+    const list = all.filter(filters[listFilter] || isActive).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
     const chip = (k, t) => '<button type="button" class="chip" data-filter="' + k + '" aria-pressed="' + (listFilter === k) + '">' + t + " <b>" + all.filter(filters[k]).length + "</b></button>";
     return hero("İşler", "Kliniğinizin gönderdiği ve laboratuvarın kliniğiniz adına kaydettiği tüm işler.") +
-      '<section class="panel"><div class="filters wrap-filters"><div class="chips">' + chip("aktif", "Aktif") + chip("talep", "Onay bekleyen") + chip("prova", "Provada") + chip("teslim", "Teslim edilen") + chip("tum", "Tümü") + "</div>" +
-      (clinicDoctors().length > 1 ? '<label class="select-filter"><span class="sr-only">Hekim</span><select id="list-doctor"><option value="">Tüm hekimler</option>' + clinicDoctors().map((d) => '<option' + (d === listDoctor ? " selected" : "") + ">" + esc(d) + "</option>").join("") + "</select></label>" : "") +
+      '<section class="panel"><div class="filters wrap-filters"><div class="chips">' + chip("aktif", "Aktif") + chip("talep", "Onay bekleyen") + chip("lab", "Laboratuvarda") + chip("prova", "Provada") + chip("hazir", "Teslime hazır") + chip("teslim", "Teslim edilen") + chip("tum", "Tümü") + "</div>" +
+      doctorSelect("list-doctor") +
       '<label class="search"><span>' + ico("search") + '</span><input id="list-search" type="search" placeholder="Hasta, hekim, iş türü veya diş ara" value="' + esc(listQuery) + '" aria-label="İşlerde ara"></label></div>' +
       '<div class="row-list">' + (list.map(rowButton).join("") || '<div class="table-empty"><strong>Bu filtrede iş yok</strong><p>Yeni bir iş göndermek için “Yeni iş gönder”e basın.</p></div>') + "</div>" +
       '<div class="table-footer"><span>' + list.length + " iş</span></div></section>";
@@ -156,18 +169,23 @@
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section>";
   }
 
-  function renderAccount() {
+  function renderSettings() {
     setTimeout(() => Platform.mountAppCard($("#app-card"), toast), 0);
+    return hero("Ayarlar", "Bu cihaz için görünüm, telefon uygulaması ve bildirimler.", false) +
+      '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; işinizin durumu değişince anında haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
+      '<section class="panel"><div class="panel-head"><div><h2>Görünüm</h2><p>Açık veya koyu tema. Seçim yalnızca bu cihazda geçerlidir.</p></div></div><div class="pad">' + Platform.themePicker() + "</div></section></div>";
+  }
+
+  function renderAccount() {
     const lab = Platform.labsOf(orgId)[0];
     const doctors = Platform.org(orgId)?.doctors || [];
-    return hero("Klinik hesabı", "Klinik bilgileri, hekimler ve şifre.", false) +
+    return hero("Klinik hesabı", "Klinik bilgileri, hekimler ve şifre. Tema ve bildirimler Ayarlar’da.", false) +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Hekimler</h2><p>İş gönderirken bu listeden hekim seçilir.</p></div></div>' +
       '<ul class="doctor-list">' + (doctors.map((d, i) => '<li><span>' + esc(d) + '</span><button type="button" class="text-button danger" data-doctor-remove="' + i + '">Kaldır</button></li>').join("") || '<li class="small-empty">Henüz hekim eklenmedi.</li>') + "</ul>" +
       '<form id="doctor-form" class="doctor-form pad"><label class="sr-only" for="doctor-input">Hekim adı</label><input id="doctor-input" maxlength="80" placeholder="Örn. Dt. Ayşe Demir" autocomplete="off"><button class="secondary" type="submit">' + ico("plus") + "Ekle</button></form></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Hesap bilgileri</h2><p>Bilgilerde değişiklik için laboratuvarla iletişime geçin.</p></div></div><dl class="kv pad"><dt>Klinik</dt><dd>' + esc(S.org.name) + "</dd>" + (S.user.name && S.user.name !== S.org.name ? "<dt>Yetkili</dt><dd>" + esc(S.user.name) + "</dd>" : "") +
       "<dt>E-posta</dt><dd>" + esc(S.user.email) + "</dd><dt>Laboratuvar</dt><dd>" + esc(lab ? lab.name : "—") + "</dd></dl></section>" +
-      '<section class="panel"><div class="panel-head"><div><h2>Görünüm</h2><p>Bu cihazda kullanılacak tema.</p></div></div><div class="pad">' + Platform.themePicker() + "</div></section>" +
-      '<section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; işinizin durumu değişince anında haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
+
       '<section class="panel"><div class="panel-head"><div><h2>Şifre değiştir</h2><p>En az 6 karakter.</p></div></div>' +
       '<form id="pass-form" class="pad form-stack"><label>Yeni şifre<input name="p1" type="password" required minlength="6" autocomplete="new-password"></label><label>Yeni şifre tekrar<input name="p2" type="password" required minlength="6" autocomplete="new-password"></label><p class="form-error" id="pass-error" hidden></p><div><button class="primary" type="submit">' + ico("check") + "Şifreyi kaydet</button></div></form></section></div>";
   }
@@ -205,6 +223,7 @@
       '<label>Hekim<input name="doctor" required maxlength="80" list="nj-doctors" autocomplete="off" placeholder="Hekim seçin veya yazın"><datalist id="nj-doctors">' + clinicDoctors().map((d) => '<option value="' + esc(d) + '">').join("") + "</datalist></label>" +
       '<label>Hasta adı<input name="patientCode" required maxlength="60" placeholder="Örn. Ayşe Yılmaz" autocomplete="off"></label>' +
       '<label>İş türü<select name="type" id="nj-type" required><option value="">Seçin</option>' + Platform.workTypeOptions() + '<option value="__other">Diğer</option></select></label>' +
+      '<label id="nj-material" hidden>Ek malzeme<select name="material"></select></label>' +
       '<label id="nj-other" hidden>İşi yazın<input name="otherType" maxlength="80" placeholder="Örn. Ortodontik aparey" autocomplete="off"></label>' +
       '<div class="nj-row"><label>Renk<select name="shade"><option value="">Seçilmedi</option>' + shades.map((s) => "<option>" + s + "</option>").join("") + '</select></label><label>Üye / adet<input name="units" type="number" min="1" max="32" inputmode="numeric" placeholder="1"></label></div>' +
       '<div class="nj-row"><label>İstenen teslim<input name="due" type="date" required min="' + min + '"></label><label>Prova tarihi<input name="trial" type="date" min="' + todayIso() + '"></label></div>' +
@@ -241,6 +260,7 @@
     if ([...f.type.options].some((o) => o.value === type)) f.type.value = type;
     else if (type) { f.type.value = "__other"; $("#nj-other").hidden = false; f.otherType.value = type; }
     Platform.showNoteHint("nj-hint", Platform.isImplantType(type));
+    syncNjMaterial(Platform.legacyMaterial(j));
     f.shade.value = j.shade || "";
     f.units.value = j.units || "";
     for (const r of form.querySelectorAll('input[name="impression"]')) r.checked = r.value === (j.impression || "Dijital tarama");
@@ -253,6 +273,13 @@
     f.due.focus();
   }
 
+  function syncNjMaterial(value) {
+    const form = $("#new-job"); if (!form) return;
+    const t = form.elements.type.value, list = Platform.materialsFor(t);
+    form.elements.material.innerHTML = Platform.materialOptions(t, list.includes(value) ? value : "");
+    $("#nj-material").hidden = !list.length;
+  }
+
   /* ---------- İş detayı ---------- */
   function renderDetail() {
     const j = Platform.job(openId);
@@ -262,7 +289,7 @@
     if (dlg.contains(active) && active.matches("textarea, input")) { Live.tick(dlg); return; }
     $("#detail-title").textContent = "#" + j.id + " · " + j.patientCode + " · " + j.type;
     const notes = String(j.doctorNotes || "").split("\n").filter(Boolean);
-    const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["İmplant", Platform.implantSummary(j.implant)], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
+    const info = [["Hekim", j.doctor], ["Laboratuvar", labName(j.labId)], ["Diş / bölge", j.teeth], ["Üye", j.units], ["Renk", j.shade], ["Ek malzeme", Platform.legacyMaterial(j)], ["İmplant", Platform.implantSummary(j.implant)], ["Ölçü", j.impression], ["Gönderim", fmtDate(j.received)],
       ["Prova", j.trial ? fmtDate(j.trial) : ""], ["İstenen teslim", fmtDate(j.due)], ["Öncelik", j.priority === "acil" ? "Acil" : ""],
       ["RPT", j.remake ? (j.remakeOf ? "Önceki iş #" + j.remakeOf : "Evet") + (j.remakeCause ? " · " + j.remakeCause : "") + (j.remakeReason ? " · " + j.remakeReason : "") : ""]].filter(([, v]) => v !== "" && v != null && v !== "—");
     let actions = "";
@@ -277,7 +304,7 @@
       '<div class="side-actions"><button type="button" class="secondary warn" data-act="remake">RPT gönder</button></div></details>';
     const wasOpen = !!$("#detail-body .remake-box")?.open;
     const draft = { cause: $("#remake-cause")?.value || "", remake: $("#remake-note")?.value || "", act: $("#act-note")?.value || "", thread: $("#thread-input")?.value || "" };
-    $("#detail-body").innerHTML = Live.widget(j) + Live.timeline(j) + actions +
+    $("#detail-body").innerHTML = Live.widget(j, { slim: true }) + Live.timeline(j) + actions +
       '<dl class="kv detail-kv">' + info.map(([k, v]) => "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>" +
       (j.status !== "talep" ? '<div class="repeat-line"><button type="button" class="secondary" data-repeat="' + j.id + '">' + ico("plus") + "Aynı işi tekrar gönder</button><small>Bilgiler yeni iş formuna dolar; tarihleri seçip gönderirsiniz.</small></div>" : "") +
       Files.panel(j) +
@@ -353,6 +380,7 @@
     if (el.dataset.note) Platform.markRead(orgId, el.dataset.note);
     if (el.dataset.open) { $("#bell-panel").hidden = true; $("#bell").setAttribute("aria-expanded", "false"); openDetail(el.dataset.open); }
     if (el.dataset.filter) { listFilter = el.dataset.filter; render(true); }
+    if (el.dataset.goto) { listFilter = el.dataset.goto; if (location.hash === "#isler") render(true); else location.hash = "isler"; return; }
     if (el.closest(".side-nav a, .brand")) setMenu(false);
     if (el.matches("[data-close-detail]")) $("#detail").close();
     if (el.id === "read-all" || el.id === "read-all-2") Platform.markRead(orgId);
@@ -403,7 +431,7 @@
   $("#menu-toggle").addEventListener("click", () => setMenu($("#nav-overlay").hidden));
   $("#nav-overlay").addEventListener("click", () => setMenu(false));
   document.addEventListener("change", (e) => {
-    if (e.target.id === "list-doctor") { listDoctor = e.target.value; render(true); }
+    if (e.target.id === "list-doctor" || e.target.id === "ozet-doctor") { listDoctor = e.target.value; render(true); }
     if (e.target.id === "nj-files") {
       const n = e.target.files.length;
       $("#nj-files-info").textContent = n ? n + " dosya seçildi: " + [...e.target.files].map((x) => x.name).join(", ") : "STL, PLY, OBJ, fotoğraf, PDF veya ZIP · dosya başına en fazla 25 MB";
@@ -412,6 +440,7 @@
       const other = e.target.value === "__other";
       $("#nj-other").hidden = !other;
       Platform.showNoteHint("nj-hint", Platform.isImplantType(e.target.value));
+      syncNjMaterial();
       if (other) $("#nj-other input").focus();
     }
   });
@@ -439,7 +468,7 @@
       try {
         job = await Platform.createJobByClinic(orgId, f.labId.value, {
           doctor: f.doctor.value.trim().replace(/\s+/g, " "), patientCode: f.patientCode.value.trim(), type, shade: f.shade.value, units: Number(f.units.value) || draftTeeth.size || null,
-          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
+          impression: f.impression.value, priority: f.urgent.checked ? "acil" : "", due: f.due.value, trial: f.trial.value, temporary: f.temporary.checked, remake: f.remake.checked, material: Platform.materialsFor(type).length ? f.material.value : "", teeth: f.teeth.value.trim(), doctorNotes: f.doctorNotes.value.trim()
         }, S.user.name);
       } catch (x) { err.textContent = x.message; err.hidden = false; if (submit) submit.disabled = false; return; }
       draftTeeth.clear();

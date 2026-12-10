@@ -79,3 +79,11 @@ html[data-theme="dark"] .status-talep { color: #f1d3a0; background: #615133; }
 html[data-theme="dark"] .status-sinter { color: #f1bb9a; background: #604532; }
 html[data-theme="dark"] .status-red { color: #deaba7; background: #5a352f; }
 html[data-theme="dark"] .live-detail { color: #a6a3c0; }
+
+html[data-theme="dark"] .live-icon { background: #2a2f45; }
+html[data-theme="dark"] .live-card.slim { background: #262b3f; border-color: #3a4060; }
+html[data-theme="dark"] .live-card.slim.anim-furnace { background: #3a3128; border-color: #5a4a36; }
+html[data-theme="dark"] .live-row { border-top-color: #34394f; }
+html[data-theme="dark"] .live-row:hover { background: #262b3f; }
+html[data-theme="dark"] .lr-main b { color: #e6e8f2; }
+html[data-theme="dark"] .lr-stage b { color: #c3bcea; }

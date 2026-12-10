@@ -463,6 +463,14 @@ function setCustomType() {
   $("#custom-type-label").hidden = !custom;
   if (!custom) controls.customType.value = "";
   Platform.showNoteHint("jf-hint", Platform.isImplantType(controls.type.value));
+  syncMaterial();
+}
+/** Overdenture / bar işlerinde ek malzeme seçimi */
+function syncMaterial(value) {
+  const list = Platform.materialsFor(controls.type.value);
+  const keep = value ?? controls.material.value;
+  controls.material.innerHTML = Platform.materialOptions(controls.type.value, list.includes(keep) ? keep : "");
+  $("#material-label").hidden = !list.length;
 }
 
 function renderTemporaryWorkflow() {
@@ -587,6 +595,7 @@ async function openJob(id, source) {
     const custom = job.type && !types.includes(canon);
     controls.type.value = custom ? "__custom" : canon;
     controls.customType.value = custom ? job.type : "";
+    syncMaterial(Platform.legacyMaterial(job));
   } else {
     controls.received.value = today;
     controls.status.value = "kabul";
@@ -641,6 +650,7 @@ async function saveJob(event) {
   data.priority = controls.urgent.checked ? "acil" : "";
   data.remake = controls.remake.checked;
   data.remakeCause = data.remake ? (data.remakeCause || "") : "";
+  data.material = Platform.materialsFor(data.type).length ? (data.material || "") : "";
   delete data.urgent;
   data.units = data.units ? Number(data.units) : null;
   data.version = editVersion;

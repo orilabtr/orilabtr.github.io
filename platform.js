@@ -43,7 +43,7 @@ const Platform = (() => {
     ["İmplant üstü sabit · tek diş ve köprü", ["İmplant üstü zirkon", "İmplant üstü E.max", "İmplant üstü metal porselen", "Kişiye özel abutment"]],
     ["İmplant üstü sabit · tam çene", ["Toronto köprü", "Bar üstü zirkon köprü", "Monolitik zirkon tam çene",
       "All-on-4 / All-on-6 hibrit", "İmplant üstü hibrit"]],
-    ["İmplant üstü hareketli · overdenture", ["Barlı overdenture", "Barsız overdenture"]],
+    ["İmplant üstü hareketli · overdenture", ["Overdenture"]],
     ["Sadece alt yapı · diş yok", ["Sadece bar", "Sadece metal alt yapı", "Sadece zirkon alt yapı"]],
     ["Hareketli protez", ["Total protez", "İmmediat protez", "Bölümlü protez", "Akrilik bölümlü protez", "Esnek protez", "Hassas tutuculu protez",
       "Teleskopik protez", "Tamir / Besleme"]],
@@ -54,13 +54,15 @@ const Platform = (() => {
   /** Adı değişen eski iş türleri → yeni ad (eski kayıtlar ve fiyat listesi bozulmasın) */
   const TYPE_ALIASES = {
     "İmplant üstü bar": "Sadece bar",
-    "İmplant üstü barlı overdenture": "Barlı overdenture",
-    "İmplant üstü barsız overdenture": "Barsız overdenture",
-    "İmplant destekli overdenture": "Barlı overdenture",
+    "İmplant üstü barlı overdenture": "Overdenture",
+    "İmplant üstü barsız overdenture": "Overdenture",
+    "İmplant destekli overdenture": "Overdenture",
+    "Barlı overdenture": "Overdenture",
+    "Barsız overdenture": "Overdenture",
     "Toronto köprü (bar + akrilik diş)": "Toronto köprü",
     "Bar üstü zirkon köprü (bar + zirkon diş)": "Bar üstü zirkon köprü",
-    "Barlı overdenture (bar + çıkan protez)": "Barlı overdenture",
-    "Barsız overdenture (locator / top)": "Barsız overdenture",
+    "Barlı overdenture (bar + çıkan protez)": "Overdenture",
+    "Barsız overdenture (locator / top)": "Overdenture",
     "Sadece bar (dişsiz)": "Sadece bar",
     "Dijital tasarım (yalnız tasarım)": "Dijital tasarım"
   };
@@ -68,6 +70,14 @@ const Platform = (() => {
   /** Fiyat aramak için bir türün tüm adları (yeni ad + eski adlar) */
   const typeKeys = (t) => { const c = canonicalType(t); return [...new Set([t, c, ...Object.keys(TYPE_ALIASES).filter((k) => TYPE_ALIASES[k] === c)])]; };
   const WORK_TYPES = WORK_TYPE_GROUPS.flatMap(([, list]) => list);
+  /* Bar / overdenture işlerinde ek malzeme seçimi (barlı mı barsız mı burada belirlenir) */
+  const BAR_MATERIALS = ["Titanyum bar", "Kobalt-krom bar", "Zirkon bar", "PEEK bar"];
+  const MATERIALS = { "Overdenture": ["Barsız · locator / top", ...BAR_MATERIALS], "Bar üstü zirkon köprü": BAR_MATERIALS, "Sadece bar": BAR_MATERIALS };
+  /** Bu iş türü için malzeme seçenekleri (yoksa boş liste) */
+  const materialsFor = (t) => MATERIALS[canonicalType(t)] || [];
+  /** Eski "Barlı / Barsız overdenture" kayıtlarından malzemeyi çıkarır */
+  const legacyMaterial = (job) => job?.material || (/barsız overdenture/i.test(job?.type || "") ? "Barsız · locator / top" : "");
+  const materialOptions = (t, selected) => '<option value="">Seçilmedi</option>' + materialsFor(t).map((m) => "<option" + (m === selected ? " selected" : "") + ">" + m + "</option>").join("");
   const workTypeOptions = (selected) => (selected = canonicalType(selected), WORK_TYPE_GROUPS).map(([group, list]) => '<optgroup label="' + group + '">' +
     list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
 
@@ -77,7 +87,7 @@ const Platform = (() => {
     const t = String(canonicalType(type) || "").toLocaleLowerCase("tr-TR");
     if (/abutment/.test(t)) return "abutment";
     if (/sadece bar|barlı overdenture/.test(t)) return "bar";
-    if (/barsız overdenture/.test(t)) return "implant";
+    if (/overdenture/.test(t)) return "implant";
     if (/toronto|all-on|hibrit|bar üstü/.test(t)) return "hibrit";
     if (/tam çene/.test(t)) return "seramik";
     if (/geçici/.test(t)) return "gecici";
@@ -118,7 +128,8 @@ const Platform = (() => {
   /** Bir işin şu anki aşaması: başlık (Üretimde), iş türüne göre açıklama ve animasyon */
   function stageView(job) {
     const base = STAGES[job.status] || { label: job.status, short: job.status, anim: "inbox" };
-    const fam = typeFamily(job.type);
+    let fam = typeFamily(job.type);
+    if (canonicalType(job.type) === "Overdenture" && / bar$/i.test(legacyMaterial(job))) fam = "bar";
     if (job.status === "uretim") { const p = PRODUCTION[fam]; return { ...base, detail: p ? p[0] : "İşiniz üretim aşamasında", anim: p ? p[1] : "brush" }; }
     if (job.status === "tasarim" && DESIGN[fam]) return { ...base, label: fam === "tamir" ? "İnceleniyor" : "Hazırlık yapılıyor", detail: DESIGN[fam], anim: fam === "plak" ? "plate" : ["total", "bolumlu", "esnek", "tamir"].includes(fam) ? "denture" : "design" };
     return base;
@@ -472,7 +483,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, sessions, endSession, endUserSessions, RPT_CAUSES, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };

@@ -38,13 +38,24 @@ const Live = (() => {
   };
 
   /** Bir işin şu anki aşamasını animasyonlu kartla gösterir. */
-  function widget(job, { compact = false } = {}) {
+  function widget(job, { compact = false, slim = false } = {}) {
     const meta = Platform.stageView ? Platform.stageView(job) : (Platform.STAGES[job.status] || { label: job.status, anim: "inbox" });
     // Süre, dakika ve yüzde gösterilmez: her işin süresi farklıdır, yalnızca aşama ve animasyon görünür.
     const running = ["kazima", "sinter"].includes(job.status);
-    return '<div class="live-card anim-' + meta.anim + (compact ? " compact" : "") + (running ? " is-running" : "") + '" data-live-job="' + job.id + '">' +
+    return '<div class="live-card anim-' + meta.anim + (compact ? " compact" : "") + (slim ? " slim" : "") + (running ? " is-running" : "") + '" data-live-job="' + job.id + '">' +
       (art[meta.anim] || art.inbox)() +
       '<div class="live-copy"><span class="live-stage">' + esc(meta.label) + "</span>" + (meta.detail ? '<span class="live-detail">' + esc(meta.detail) + "</span>" : "") + "</div></div>";
+  }
+
+  /** Satır içi küçük animasyon (genel bakış listesi) */
+  function icon(job) {
+    const meta = Platform.stageView ? Platform.stageView(job) : (Platform.STAGES[job.status] || { anim: "inbox" });
+    return '<span class="live-icon anim-' + meta.anim + '" data-live-job="' + job.id + '">' + (art[meta.anim] || art.inbox)() + "</span>";
+  }
+  /** Aşama metni (başlık + iş türüne göre açıklama) */
+  function stageText(job) {
+    const meta = Platform.stageView ? Platform.stageView(job) : (Platform.STAGES[job.status] || { label: job.status });
+    return { label: meta.label, detail: meta.detail || "" };
   }
 
   /** Aşama zaman çizelgesi: yalnızca laboratuvarın gerçekten geçtiği aşamalar,
@@ -82,5 +93,5 @@ const Live = (() => {
       const glow = el.querySelector(".f-glow"); if (glow) glow.style.opacity = job.status === "sinter" ? "1" : "0.45";
     }
   }
-  return { widget, timeline, tick, fmtDuration, dayClock };
+  return { widget, icon, stageText, timeline, tick, fmtDuration, dayClock };
 })();
