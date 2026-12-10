@@ -75,8 +75,20 @@ const Platform = (() => {
   const MATERIALS = { "Overdenture": ["Barsız · locator / top", ...BAR_MATERIALS], "Bar üstü zirkon köprü": BAR_MATERIALS, "Sadece bar": BAR_MATERIALS };
   /** Bu iş türü için malzeme seçenekleri (yoksa boş liste) */
   const materialsFor = (t) => MATERIALS[canonicalType(t)] || [];
-  /** Eski "Barlı / Barsız overdenture" kayıtlarından malzemeyi çıkarır */
-  const legacyMaterial = (job) => job?.material || (/barsız overdenture/i.test(job?.type || "") ? "Barsız · locator / top" : "");
+  /** Serbest metindeki bar malzemesini listedeki ada çevirir ("titanyum" → "Titanyum bar") */
+  const barMaterialFrom = (s) => {
+    const t = String(s || "").toLocaleLowerCase("tr-TR");
+    return /titan/.test(t) ? "Titanyum bar" : /kobalt|krom|co-?cr/.test(t) ? "Kobalt-krom bar" : /zirkon/.test(t) ? "Zirkon bar" : /peek/.test(t) ? "PEEK bar" : "";
+  };
+  /** Eski "Barlı / Barsız overdenture" kayıtlarından malzemeyi çıkarır (eski implant ayrıntısındaki bar malzemesi de okunur) */
+  const legacyMaterial = (job) => {
+    if (job?.material) return job.material;
+    const type = String(job?.type || "").toLocaleLowerCase("tr-TR");
+    if (/barsız/.test(type)) return "Barsız · locator / top";
+    const imp = job?.implant;
+    const fromImplant = imp && typeof imp === "object" ? barMaterialFrom(imp.barMaterial) || barMaterialFrom(imp.bar) : barMaterialFrom(imp);
+    return materialsFor(job?.type).length ? fromImplant : "";
+  };
   const materialOptions = (t, selected) => '<option value="">Seçilmedi</option>' + materialsFor(t).map((m) => "<option" + (m === selected ? " selected" : "") + ">" + m + "</option>").join("");
   const workTypeOptions = (selected) => (selected = canonicalType(selected), WORK_TYPE_GROUPS).map(([group, list]) => '<optgroup label="' + group + '">' +
     list.map((t) => "<option" + (t === selected ? " selected" : "") + ">" + t + "</option>").join("") + "</optgroup>").join("");
@@ -84,9 +96,11 @@ const Platform = (() => {
   /* --- İş türüne göre aşama anlatımı ve animasyon ---
      Her işin üretimi farklıdır: total protezde dişler dizilir, implantta üst yapı hazırlanır, plak termoformla basılır. */
   function typeFamily(type) {
+    // Eski "Barlı overdenture" adları tek "Overdenture" türüne eşlendi; barlı olduğu bilgisi eski addan okunur
+    if (/barlı overdenture/.test(String(type || "").toLocaleLowerCase("tr-TR"))) return "bar";
     const t = String(canonicalType(type) || "").toLocaleLowerCase("tr-TR");
     if (/abutment/.test(t)) return "abutment";
-    if (/sadece bar|barlı overdenture/.test(t)) return "bar";
+    if (/sadece bar/.test(t)) return "bar";
     if (/overdenture/.test(t)) return "implant";
     if (/toronto|all-on|hibrit|bar üstü/.test(t)) return "hibrit";
     if (/tam çene/.test(t)) return "seramik";
@@ -392,7 +406,7 @@ const Platform = (() => {
     if (!el) return;
     const [push, inst] = [await pushStatus(), installState()];
     if (!el.isConnected) return;
-    const install = inst === "kurulu" ? '<p class="app-ok">✓ Orilab bu cihazda uygulama olarak kurulu.</p>'
+    const installHtml = inst === "kurulu" ? '<p class="app-ok">✓ Orilab bu cihazda uygulama olarak kurulu.</p>'
       : inst === "hazir" ? '<button type="button" class="primary" data-app="install">Telefona / bilgisayara uygulama olarak kur</button>'
       : inst === "ios" ? '<p class="field-hint"><b>iPhone / iPad:</b> Safari’de alttaki <b>Paylaş</b> düğmesine, sonra <b>Ana Ekrana Ekle</b>’ye dokunun. Orilab ana ekranda uygulama gibi açılır.</p>'
       : '<p class="field-hint"><b>Android:</b> Chrome menüsü (⋮) → <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b>. <b>Bilgisayar:</b> adres çubuğundaki yükle simgesi.</p>';
@@ -401,7 +415,7 @@ const Platform = (() => {
       : push === "engelli" ? '<p class="field-hint">Bildirim izni bu tarayıcıda engellenmiş. Adres çubuğundaki kilit simgesinden bildirimlere izin verip sayfayı yenileyin.</p>'
       : push === "kurulum" ? '<p class="field-hint">iPhone’da anlık bildirim için önce Orilab’ı ana ekrana ekleyin ve oradan açın; sonra bu düğme görünür.</p>'
       : '<p class="field-hint">Bu tarayıcı anlık bildirimi desteklemiyor.</p>';
-    el.innerHTML = appCardCache = '<div class="app-card-row"><h3>Uygulama olarak kur</h3>' + install + '</div><div class="app-card-row"><h3>Anlık bildirim</h3><p class="field-hint">Uygulama kapalıyken bile yeni iş, prova ve teslim haberleri telefonunuza bildirim olarak gelir.</p>' + pushHtml + "</div>";
+    el.innerHTML = appCardCache = '<div class="app-card-row"><h3>Uygulama olarak kur</h3>' + installHtml + '</div><div class="app-card-row"><h3>Anlık bildirim</h3><p class="field-hint">Uygulama kapalıyken bile yeni iş, prova ve teslim haberleri telefonunuza bildirim olarak gelir.</p>' + pushHtml + "</div>";
     el.onclick = async (e) => {
       const b = e.target.closest("[data-app]");
       if (!b || b.disabled) return;
