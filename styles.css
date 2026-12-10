@@ -357,6 +357,8 @@ td { border-top: 1px solid #ece9f3; vertical-align: middle; font-size: 12px; }
 .pay-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .select-filter.wide select { max-width: 240px; }
 .board-search { max-width: 260px; }
+.price-search { max-width: 420px; margin: 0 0 12px; }
+.data-table tr.price-group th { padding: 14px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: #6b5b95; text-align: left; background: transparent; border-bottom: 1px solid #eeebf4; }
 /* Kanban */
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 10px; overflow-x: auto; padding: 0 17px 17px; scroll-snap-type: x proximity; }
 .board-col { display: flex; flex-direction: column; min-height: 280px; border-radius: 12px; background: #f4f2f8; border: 1px dashed transparent; scroll-snap-align: start; transition: background .12s, border-color .12s; }

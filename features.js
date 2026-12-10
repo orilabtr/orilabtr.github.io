@@ -238,7 +238,6 @@ function initLabPlatform() {
 /* ---------- Yardımcılar ---------- */
 const fx = (name, cls = "") => '<span data-icon="' + name + '" class="' + cls + '">' + fxSvg(name) + "</span>";
 const fxSvg = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (fxIcons[name] || icons[name] || "") + "</svg>";
-const allTypes = () => [...new Set([...types, ...Object.keys(S().prices), ...jobs.map((job) => job.type).filter(Boolean)])];
 /** Teslim tarihi: aşama geçmişindeki son "teslim" kaydı (yoksa son güncelleme) */
 const deliveredMemo = new Map();
 const istanbulDay = (iso) => { const d = new Date(iso); if (isNaN(d)) return String(iso || "").slice(0, 10); const p = Object.fromEntries(localDate.formatToParts(d).map(({ type, value }) => [type, value])); return p.year + "-" + p.month + "-" + p.day; };
@@ -275,11 +274,22 @@ const labCapacity = () => { const n = Number(S()?.settings?.dailyCapacity); retu
 const normalAmount = (job) => isRpt(job) ? 0 : (jobAmount(job) || 0);
 const rptAmount = (job) => isRpt(job) ? (jobAmount(job) || 0) : 0;
 const isRptPayment = (p) => p.kind === "rpt";
+/* Ek malzeme fiyatı (Titanyum bar vb.) fiyat listesinde bu önekle tutulur; iş başına bir kez eklenir. */
+const MATERIAL_PRICE = "Ek malzeme: ";
+function materialPrice(clinic, material) {
+  if (!material) return 0;
+  const key = MATERIAL_PRICE + material;
+  const special = S().clinicPrices[clinicKey(clinic)]?.[key];
+  if (special != null && special !== "") return Number(special) || 0;
+  const base = S().prices[key];
+  return base != null && base !== "" ? Number(base) || 0 : 0;
+}
 function jobAmount(job) {
   const unit = unitPrice(job.clinic, job.type);
   if (!unit) return null;
   const discount = unit.special ? 0 : Number(S().clinics[clinicKey(job.clinic)]?.discount || 0);
-  return Math.round(unit.price * (job.units || 1) * (1 - discount / 100) * 100) / 100;
+  const extra = materialPrice(job.clinic, Platform.legacyMaterial(job));
+  return Math.round((unit.price * (job.units || 1) + extra) * (1 - discount / 100) * 100) / 100;
 }
 function clinicList() {
   const map = new Map();
@@ -615,19 +625,68 @@ function openPaymentDialog(clinic = "") {
 
 /* ---------- Fiyat listesi ---------- */
 let priceClinic = "";
+let priceQuery = "";
+/** Aramada Türkçe harf ve büyük/küçük harf farkı gözetilmez ("kopru" → "köprü", "IMPLANT" → "implant") */
+const searchKey = (s) => String(s || "").toLocaleLowerCase("tr-TR").replace(/[ıİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").replace(/\s+/g, " ").trim();
+/** Fiyat listesinin bölümleri: tüm iş türü grupları, ek malzemeler, listede olmayan kayıtlı türler */
+function priceSections() {
+  const aliasesOf = (t) => Platform.typeKeys(t).filter((k) => k !== t);
+  const known = new Set(Platform.WORK_TYPES.flatMap((t) => [t, ...aliasesOf(t)]));
+  const sections = Platform.WORK_TYPE_GROUPS.map(([group, list]) => ({ group, rows: list.map((type) => ({ type, key: type, aliases: aliasesOf(type) })) }));
+  const materials = [...new Set(Platform.WORK_TYPES.flatMap((t) => Platform.materialsFor(t)))];
+  sections.push({ group: "Ek malzeme · iş başına ek ücret", material: true, rows: materials.map((m) => ({ type: m, key: MATERIAL_PRICE + m, aliases: [],
+    uses: Platform.WORK_TYPES.filter((t) => Platform.materialsFor(t).includes(m)) })) });
+  const other = [...new Set([...Object.keys(S().prices), ...jobs.map((job) => job.type).filter(Boolean)])]
+    .filter((t) => !known.has(t) && !t.startsWith(MATERIAL_PRICE)).sort((a, b) => a.localeCompare(b, "tr"));
+  if (other.length) sections.push({ group: "Diğer · kayıtlı işlerden", rows: other.map((type) => ({ type, key: type, aliases: [] })) });
+  return sections;
+}
 function renderPrices() {
   const key = clinicKey(priceClinic);
   const special = S().clinicPrices[key] || {};
-  const rows = allTypes().map((type) => {
-    const count = jobs.filter((job) => job.type === type).length;
-    return '<tr class="job-row"><td><span class="cell-main">' + escapeHtml(type) + '</span><span class="cell-sub">' + count + ' iş kaydı</span></td>' +
-      '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(type) + ' liste fiyatı</span><input type="number" min="0" step="10" inputmode="decimal" data-price="' + escapeHtml(type) + '" value="' + escapeHtml(S().prices[type] ?? "") + '" placeholder="0"><i>₺</i></label></td>' +
-      (key ? '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(type) + ' kliniğe özel fiyat</span><input type="number" min="0" step="10" inputmode="decimal" data-special="' + escapeHtml(type) + '" value="' + escapeHtml(special[type] ?? "") + '" placeholder="Liste"><i>₺</i></label></td>' : "") + "</tr>";
+  const q = searchKey(priceQuery);
+  const priceOf = (map, row) => { for (const k of [row.key, ...row.aliases]) if (map[k] != null && map[k] !== "") return [map[k], k]; return ["", ""]; };
+  const input = (attr, row, map, placeholder, label) => {
+    const [value, from] = priceOf(map, row);
+    return '<td class="num"><label class="money-input"><span class="sr-only">' + escapeHtml(row.type) + " " + label + '</span><input type="number" min="0" step="10" inputmode="decimal" ' + attr + '="' + escapeHtml(row.key) + '" value="' + escapeHtml(value) + '" placeholder="' + placeholder + '"' + (from && from !== row.key ? ' title="Eski addan: ' + escapeHtml(from) + '"' : "") + "><i>₺</i></label></td>";
+  };
+  let shown = 0;
+  const body = priceSections().map((section) => {
+    const rows = section.rows.map((row) => {
+      const names = [row.type, ...row.aliases];
+      const count = section.material ? jobs.filter((job) => Platform.legacyMaterial(job) === row.type).length : jobs.filter((job) => names.includes(job.type)).length;
+      const haystack = searchKey([section.group, ...names, ...(row.uses || [])].join(" "));
+      const hidden = q && !q.split(" ").every((w) => haystack.includes(w));
+      if (!hidden) shown++;
+      const sub = count + " iş kaydı";
+      return '<tr class="job-row" data-price-row="' + escapeHtml(haystack) + '"' + (hidden ? " hidden" : "") + '><td><span class="cell-main">' + escapeHtml(row.type) + '</span><span class="cell-sub">' + escapeHtml(sub) + "</span></td>" +
+        input("data-price", row, S().prices, "0", "liste fiyatı") + (key ? input("data-special", row, special, "Liste", "kliniğe özel fiyat") : "") + "</tr>";
+    });
+    const visible = !q || section.rows.some((row, i) => !rows[i].includes("hidden>"));
+    return '<tr class="price-group" data-price-group' + (visible ? "" : " hidden") + '><th colspan="' + (key ? 3 : 2) + '" scope="rowgroup">' + escapeHtml(section.group) + "</th></tr>" + rows.join("");
   }).join("");
-  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2><p>Üye / adet başına fiyat girin. İş tutarı = birim fiyat × üye sayısı − klinik iskontosu. Değişiklikler otomatik kaydedilir.</p></div>' +
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Fiyat listesi</h2><p>Üye / adet başına fiyat girin. İş tutarı = (birim fiyat × üye sayısı + ek malzeme) − klinik iskontosu. Değişiklikler otomatik kaydedilir.</p></div>' +
     '<label class="select-filter wide"><span data-icon="users">' + fxSvg("users") + '</span><select id="price-clinic" aria-label="Kliniğe özel fiyat"><option value="">Kliniğe özel fiyat: seçilmedi</option>' + clinicOptionsHtml(priceClinic) + "</select></label></div>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>İş türü</th><th class="num">Liste fiyatı</th>' + (key ? '<th class="num">' + escapeHtml(priceClinic) + " özel</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
-    '<div class="table-footer"><span>Yeni iş türleri iş kaydında “Diğer” seçilerek eklenir ve burada otomatik görünür.</span></div></section>';
+    '<label class="search price-search"><span data-icon="search">' + svg("search") + '</span><input type="search" id="price-search" placeholder="İş türü, eski ad veya malzeme ara (örn. zirkon, bar, plak)" value="' + escapeHtml(priceQuery) + '" aria-label="Fiyat listesinde ara" autocomplete="off"></label>' +
+    '<p class="small-empty" id="price-empty"' + (shown ? " hidden" : "") + ">Aramanıza uyan iş türü yok. Yeni türler iş kaydında “Diğer” seçilerek eklenir ve burada otomatik görünür.</p>" +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>İş türü</th><th class="num">Liste fiyatı</th>' + (key ? '<th class="num">' + escapeHtml(priceClinic) + " özel</th>" : "") + "</tr></thead><tbody>" + body + "</tbody></table></div>" +
+    '<div class="table-footer"><span>Tüm iş türleri ve ek malzemeler listelenir. Eski adlarla girilmiş fiyatlar yeni adın satırında görünür; o adla kayıtlı eski işler kendi fiyatıyla hesaplanır.</span></div></section>';
+}
+/** Arama: tabloyu yeniden çizmeden satırları gizler/gösterir (yazarken odak kaybolmaz) */
+function filterPrices(value) {
+  priceQuery = value;
+  const words = searchKey(value).split(" ").filter(Boolean);
+  let shown = 0, group = null, groupHasRow = false;
+  const close = () => { if (group) group.hidden = !groupHasRow; };
+  for (const tr of document.querySelectorAll("#feature-panel tbody tr")) {
+    if (tr.hasAttribute("data-price-group")) { close(); group = tr; groupHasRow = false; continue; }
+    const hit = words.every((w) => (tr.dataset.priceRow || "").includes(w));
+    tr.hidden = !hit;
+    if (hit) { shown++; groupHasRow = true; }
+  }
+  close();
+  const empty = $("#price-empty");
+  if (empty) empty.hidden = shown > 0;
 }
 function savePriceInput(input) {
   const value = input.value === "" ? null : num(input.value);
@@ -1501,6 +1560,7 @@ function initFeatures() {
   const panel = $("#feature-panel");
   panel.addEventListener("input", (event) => {
     if (event.target.id === "board-search") { boardQuery = event.target.value; const pos = event.target.selectionStart; panel.innerHTML = renderBoard(); bindBoard(); const input = $("#board-search"); input.focus(); input.setSelectionRange(pos, pos); }
+    if (event.target.id === "price-search") filterPrices(event.target.value);
     if (event.target.id === "clinic-search") { clinicQuery = event.target.value; const pos = event.target.selectionStart; panel.innerHTML = renderClinics(); const input = $("#clinic-search"); input.focus(); input.setSelectionRange(pos, pos); }
   });
   panel.addEventListener("change", (event) => {
