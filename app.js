@@ -39,7 +39,7 @@ const pages = {
   geciprova: ["Geçici provalar", "Geçici provalar", "Geçici prova teslim tarihlerini ve hekim onayı bekleyen işleri takip edin."],
   takvim: ["Teslimat takvimi", "Teslimat takvimi", "Bitim ve prova tarihlerini gün gün görün."],
   arsiv: ["Tamamlanan işler", "Tamamlanan işler", "Teslim edilen protez işlerine ve ayrıntılarına ulaşın."],
-  kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar Orilab'ı kullanmayı öğrenin."],
+  kilavuz: ["Nasıl kullanılır", "Nasıl kullanılır?", "İş kaydından teslimata kadar İş Nerde'yi kullanmayı öğrenin."],
   teslimat: ["Günlük teslim", "Günlük teslim listesi", "Bugün kuryeyle gidecek işler, kliniğe göre gruplu. Yazdırın, teslim edince işaretleyin."],
   pano: ["Üretim panosu", "Üretim panosu", "Aktif işleri aşama sütunlarında görün, sürükleyip bırakarak ilerletin."],
   hekimler: ["Klinikler", "Klinikler", "Klinikler, hekimleri, iş geçmişi, iskonto ve bakiye bilgileri."],
@@ -296,8 +296,8 @@ function renderJobs() {
   empty.hidden = !!list.length;
   if (!list.length) {
     const hasFilter = !!($("#search").value || $("#status-filter").value || $("#clinic-filter").value || $("#doctor-filter").value || metricFilter);
-    const title = !ready ? (loadFailure ? "Kayıtlar yüklenemedi" : "Kayıtlar yükleniyor") : hasFilter ? "Eşleşen iş bulunamadı" :
-      selectedPage === "arsiv" ? "Henüz teslim edilen iş yok" : temporaryView ? "Bekleyen geçici prova yok" : "Henüz kayıt yok";
+    const title = !ready ? (loadFailure ? "Kayıtlar yüklenemedi" : "Kayıtlar yükleniyor") : hasFilter ? "Eşleşen iş yok. İş nerde kaldı?" :
+      selectedPage === "arsiv" ? "Henüz teslim edilen iş yok" : temporaryView ? "Bekleyen geçici prova yok" : "Henüz kayıt yok. İş gelmeyecek mi?";
     const hint = hasFilter ? "Aramayı veya aşama filtresini değiştirin." : selectedPage === "arsiv" ? "Teslim edildi aşamasındaki işler burada görünür." :
       temporaryView ? "Geçici olarak işaretlenen ve onay bekleyen işler burada görünür." : "Laboratuvara gelen ilk işi kaydedin.";
     empty.innerHTML = icon("clipboard", "empty-icon mint") + "<strong>" + title + "</strong>" +
@@ -379,7 +379,7 @@ function renderCalendar() {
       labels.push(load === "over" ? "kapasite aşıldı (" + finals + " / " + cap + ")" : "kapasite dolu (" + finals + " / " + cap + ")");
       counts.push('<span class="day-count cap-' + load + '" aria-hidden="true">' + (load === "over" ? "Yoğun " : "Dolu ") + finals + "/" + cap + "</span>");
     }
-    const description = labels.length ? labels.join(", ") : "Planlanmış iş yok";
+    const description = labels.length ? labels.join(", ") : "Planlanmış iş yok. Kahve molası.";
     days.push('<button type="button" class="calendar-day' + (load ? " is-" + load : "") + '" data-day="' + date + '" aria-pressed="' + (date === agendaDay) +
       '"' + (date === today ? ' aria-current="date"' : "") + ' aria-label="' + longDate.format(asDate(date)) + ", " +
       description + '"><span class="day-num">' + day + "</span>" + counts.join("") + "</button>");

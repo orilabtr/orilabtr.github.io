@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orilab · Diş protez laboratuvarı iş takip programı</title>
-<meta name="description" content="Orilab; diş protez laboratuvarları ve klinikler için web tabanlı iş takip programı. İş emri, üretim panosu, prova, teslimat takvimi, klinik portalı, cari hesap ve raporlar tek ekranda.">
+<title>İş Nerde · Diş protez laboratuvarı iş takip programı</title>
+<meta name="description" content="İş Nerde; diş protez laboratuvarları için web tabanlı iş takip programı. İş emri, üretim panosu, prova, teslimat takvimi, klinik portalı, cari hesap ve raporlar tek ekranda.">
 <link rel="canonical" href="https://orilabtr.github.io/tanitim.html">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="tr_TR">
-<meta property="og:site_name" content="Orilab">
-<meta property="og:title" content="Orilab · Diş protez laboratuvarı iş takip programı">
-<meta property="og:description" content="Orilab; diş protez laboratuvarları ve klinikler için web tabanlı iş takip programı. İş emri, üretim panosu, prova, teslimat takvimi, klinik portalı, cari hesap ve raporlar tek ekranda.">
+<meta property="og:site_name" content="İş Nerde">
+<meta property="og:title" content="İş Nerde · “İş nerde?” sorusuna son">
+<meta property="og:description" content="Diş protez laboratuvarları için iş takip programı. Her işin hangi aşamada, kimde ve ne zaman teslim olduğunu tek bakışta görün.">
 <meta property="og:url" content="https://orilabtr.github.io/tanitim.html">
 <meta property="og:image" content="https://orilabtr.github.io/og-image.jpg">
 <meta property="og:image:width" content="1200">
@@ -181,6 +181,29 @@ footer ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 footer a{color:#b9cdd9;text-decoration:none}
 footer a:hover{color:var(--mint)}
 .copy{border-top:1px solid rgba(255,255,255,.1);margin-top:36px;padding-top:20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13.5px}
+/* nedir */
+.about{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.about .card h3{display:flex;align-items:center;gap:10px}
+.about .card .fi{margin-bottom:12px}
+.quote{max-width:760px;margin:40px auto 0;text-align:center;font-size:clamp(18px,2.2vw,22px);font-weight:600;color:var(--navy)}
+.quote small{display:block;margin-top:8px;font-size:14px;font-weight:500;color:var(--muted)}
+.plans.two{grid-template-columns:repeat(2,1fr);max-width:860px;margin:0 auto}
+.plan li.off{color:var(--muted)}
+.plan li.off .ico{color:#b6c3cc}
+/* iletişim */
+.contact{display:grid;grid-template-columns:1fr 1.3fr;gap:40px;align-items:start}
+.contact .side-note p{color:var(--muted)}
+.cform{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--sh);display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cform label{display:grid;gap:6px;font-weight:600;font-size:14px;color:var(--navy)}
+.cform label.full,.cform .full{grid-column:1/-1}
+.cform input,.cform textarea{font:inherit;font-weight:400;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.cform textarea{min-height:120px;resize:vertical}
+.cform input:focus,.cform textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(28,36,84,.12)}
+.cform .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cform .btn{border:0;cursor:pointer;font:inherit;font-weight:600}
+.cform .msg{margin:0;font-size:15px;font-weight:600}
+.cform .msg.ok{color:#1f7a4d}
+.cform .msg.bad{color:#a12a3d}
 /* responsive */
 @media (max-width:1020px){
 .menu,.nav-cta{display:none}
@@ -196,8 +219,10 @@ footer a:hover{color:var(--mint)}
 .steps{grid-template-columns:repeat(2,1fr)}
 .strip ul{grid-template-columns:repeat(2,1fr)}
 .mod{grid-template-columns:1fr}
-.plans{grid-template-columns:1fr;max-width:520px;margin:0 auto}
+.plans,.plans.two{grid-template-columns:1fr;max-width:520px;margin:0 auto}
 .plan .for{min-height:0}
+.about{grid-template-columns:repeat(2,1fr)}
+.contact{grid-template-columns:1fr}
 }
 @media (max-width:640px){
 .wrap{padding:0 16px}
@@ -210,6 +235,8 @@ footer a:hover{color:var(--mint)}
 .ctas .btn{flex:1 1 100%}
 .cta-box{padding:36px 22px}
 .ft{grid-template-columns:1fr}
+.about,.cform{grid-template-columns:1fr}
+.cform{padding:20px}
 .flow{padding:20px}
 .stages{flex-direction:column;align-items:stretch}
 .stages li{flex-direction:column;align-items:stretch}
@@ -222,13 +249,14 @@ html{scroll-behavior:auto}
 .btn:hover,.card:hover{transform:none}
 }
 </style>
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Orilab", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Android, iOS, Windows", "inLanguage": "tr", "url": "https://orilabtr.github.io/tanitim.html", "image": "https://orilabtr.github.io/og-image.jpg", "description": "Orilab; diş protez laboratuvarları ve klinikler için web tabanlı iş takip programı. İş emri, üretim panosu, prova, teslimat takvimi, klinik portalı, cari hesap ve raporlar tek ekranda.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TRY", "availability": "https://schema.org/PreOrder"}}, {"@context": "https://schema.org", "@type": "Organization", "name": "Orilab", "url": "https://orilabtr.github.io/tanitim.html", "logo": "https://orilabtr.github.io/icon-512.png"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Verilerim nerede saklanıyor?", "acceptedAnswer": {"@type": "Answer", "text": "Tüm iş, klinik, fiyat ve cari kayıtlarınız güvenli bir bulut sunucusunda saklanır ve her gece otomatik yedeklenir. Laboratuvardaki herkes, kendi cihazından aynı güncel listeyi görür."}}, {"@type": "Question", "name": "Telefondan kullanabilir miyim?", "acceptedAnswer": {"@type": "Answer", "text": "Evet. Orilab mobil uyumludur; telefon veya tabletin tarayıcısından açıp aşama güncelleyebilir, teslim listesine bakabilir, hekime WhatsApp mesajı gönderebilirsiniz. Ana ekrana kısayol olarak da ekleyebilirsiniz."}}, {"@type": "Question", "name": "Ekibimle birlikte kullanabilir miyim?", "acceptedAnswer": {"@type": "Answer", "text": "Evet. Ekipteki herkes aynı iş listesini kendi cihazından görür; işlere teknisyen atayabilir, raporları teknisyen bazında izleyebilirsiniz."}}, {"@type": "Question", "name": "Yedek nasıl alınır?", "acceptedAnswer": {"@type": "Answer", "text": "Verileriniz her gece otomatik olarak yedeklenir. Yönetici, Yedekleme bölümünden iş yedeğini, Excel’de açılan listeyi ve sunucu yedeklerini istediği an indirebilir."}}, {"@type": "Question", "name": "Klinikler nasıl katılır?", "acceptedAnswer": {"@type": "Answer", "text": "Laboratuvarınız kliniğiniz için bir hesap açar. Verilen e-posta ve şifreyle giriş yapıp laboratuvara iş gönderir, üretimi canlı takip edersiniz; ayrı bir kurulum gerekmez."}}, {"@type": "Question", "name": "İş emri ve ekstre yazdırabilir miyim?", "acceptedAnswer": {"@type": "Answer", "text": "Evet. Her iş emri için işle birlikte gönderilecek bir form, her hekim için de dönemsel cari ekstre yazdırabilir veya PDF olarak kaydedebilirsiniz."}}]}]</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "İş Nerde", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Android, iOS, Windows", "inLanguage": "tr", "url": "https://orilabtr.github.io/tanitim.html", "image": "https://orilabtr.github.io/og-image.jpg", "description": "İş Nerde; diş protez laboratuvarları için web tabanlı iş takip programı. İş emri, üretim panosu, prova, teslimat takvimi, klinik portalı, cari hesap ve raporlar tek ekranda.", "offers": [{"@type": "Offer", "name": "Laboratuvar", "price": "1200", "priceCurrency": "TRY"}, {"@type": "Offer", "name": "Laboratuvar + Klinik", "price": "2500", "priceCurrency": "TRY"}]}, {"@context": "https://schema.org", "@type": "Organization", "name": "İş Nerde", "url": "https://orilabtr.github.io/tanitim.html", "logo": "https://orilabtr.github.io/icon-512.png"}]</script>
 <script src="./analytics.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></symbol>
 <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/><rect x="4.5" y="7" width="3" height="3" rx=".6"/><rect x="10.5" y="11" width="3" height="3" rx=".6"/></symbol>
@@ -251,14 +279,15 @@ html{scroll-behavior:auto}
 
 <header class="top">
 <div class="wrap nav" id="nav">
-<a class="brand" href="#top" aria-label="Orilab ana sayfa"><img src="./icon.svg" alt="" width="34" height="34">Orilab</a>
+<a class="brand" href="#top" aria-label="İş Nerde ana sayfa"><img src="./icon.svg" alt="" width="34" height="34">İş Nerde</a>
 <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menüyü aç"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
 <nav aria-label="Ana menü"><ul class="menu" id="menu">
+<li><a href="#nedir">Nedir</a></li>
 <li><a href="#ozellikler">Özellikler</a></li>
 <li><a href="#nasil">Nasıl çalışır</a></li>
-<li><a href="#moduller">Modüller</a></li>
-<li><a href="#fiyatlar">Fiyatlar</a></li>
-<li><a href="#sss">SSS</a></li>
+<li><a href="#planlar">Planlar</a></li>
+<li><a href="#sss">S.S.S.</a></li>
+<li><a href="#iletisim">İletişim</a></li>
 </ul></nav>
 <div class="nav-cta">
 <a class="btn btn-p" href="./giris.html">Giriş yap</a>
@@ -271,11 +300,11 @@ html{scroll-behavior:auto}
 <div class="wrap hero-g">
 <div>
 <span class="eyebrow"><i aria-hidden="true"></i>Diş protez laboratuvarları için</span>
-<h1 id="h-hero">Ölçü kabulden teslimata, <em>tüm iş emirleri tek ekranda.</em></h1>
-<p class="lead">Orilab; laboratuvarınızdaki her işi, provayı, teslim tarihini ve hekim cari hesabını aynı yerde tutar. Defter, Excel ve WhatsApp notları arasında kaybolmadan hangi işin hangi aşamada olduğunu bir bakışta görün.</p>
+<h1 id="h-hero">“İş nerde?” <em>Artık biliyorsunuz.</em></h1>
+<p class="lead">Hekim arıyor: “İş nerde?” Teknisyen: “Fırında.” Hekim: “Ne zaman gelir?” Herkes birbirine bakıyor. İş Nerde ile cevap tek bakışta: hangi iş, hangi aşamada, kimde ve ne zaman teslim.</p>
 <div class="ctas">
-<a class="btn btn-p" href="./giris.html">Giriş yap</a>
-<a class="btn btn-o" href="#ozellikler">Özellikleri incele</a>
+<a class="btn btn-p" href="#iletisim">Laboratuvarımı açın</a>
+<a class="btn btn-o" href="./giris.html">Giriş yap</a>
 </div>
 <ul class="note">
 <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Kurulum gerektirmez</li>
@@ -284,8 +313,8 @@ html{scroll-behavior:auto}
 </ul>
 </div>
 
-<div class="mock" role="img" aria-label="Orilab kontrol paneli örneği: günlük metrikler ve iş emirlerini aşamalara göre gösteren üretim panosu">
-<div class="mock-bar" aria-hidden="true"><b></b><b></b><b></b><span>Orilab · Üretim panosu</span></div>
+<div class="mock" role="img" aria-label="İş Nerde kontrol paneli örneği: günlük metrikler ve iş emirlerini aşamalara göre gösteren üretim panosu">
+<div class="mock-bar" aria-hidden="true"><b></b><b></b><b></b><span>İş Nerde · Üretim panosu</span></div>
 <div class="mock-in" aria-hidden="true">
 <div class="kpis">
 <div class="kpi"><small>Açık iş</small><strong>24</strong></div>
@@ -321,7 +350,20 @@ html{scroll-behavior:auto}
 </ul>
 </div>
 
-<section class="sec" id="ozellikler" aria-labelledby="h-feat">
+<section class="sec" id="nedir" aria-labelledby="h-about">
+<div class="wrap">
+<div class="head"><span class="tag">Nedir</span><h2 id="h-about">Laboratuvarın en çok sorulan sorusuna tek cevap</h2><p>İş Nerde, diş protez laboratuvarları için bulut tabanlı iş takip programı. Ölçü kabulden teslimata her işin yerini gösterir; isterseniz kliniklerinizi de bağlar.</p></div>
+<div class="about">
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></div><h3>Nedir?</h3><p>İş emri, üretim panosu, prova, teslim takvimi, cari hesap ve raporlar tek yerde. Kurulum yok; tarayıcıdan ya da telefondan açılır.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg></div><h3>Amacımız</h3><p>“İş nerde?” sorusunu emekliye ayırmak. Defter, Excel ve WhatsApp notları arasında kaybolan işi tek listeye toplamak.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Vizyonumuz</h3><p>Her diş protez laboratuvarının işini kâğıtsız, gecikmesiz ve şeffaf yürüttüğü bir sektör. İş gelmeyecek mi diye kimse beklemesin.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Misyonumuz</h3><p>Laboratuvar ile klinik arasını hızlandıran, sade ve uygun fiyatlı bir araç sunmak; verinizi güvende tutmak, her gece yedeklemek.</p></article>
+</div>
+<p class="quote">“İş nerde kaldı?” “Yolda.” “Hangi yolda?”<small>Bu konuşmayı bir daha yapmamak için.</small></p>
+</div>
+</section>
+
+<section class="sec alt" id="ozellikler" aria-labelledby="h-feat">
 <div class="wrap">
 <div class="head"><span class="tag">Özellikler</span><h2 id="h-feat">Laboratuvarın günlük işi için gereken her şey</h2><p>Protez laboratuvarının iş akışına göre tasarlandı; genel amaçlı bir proje aracı değil.</p></div>
 <div class="grid">
@@ -338,7 +380,7 @@ html{scroll-behavior:auto}
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg></div><h3>WhatsApp ile hekime bildirim</h3><p>“İşiniz provaya hazır” veya “bugün teslim” mesajını hazır metinle tek dokunuşta gönderin.</p></article>
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg></div><h3>Mobil uyumlu</h3><p>Tezgâhta telefondan aşama güncelleyin, ofiste bilgisayardan raporlara bakın.</p></article>
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg></div><h3>Otomatik yedek</h3><p>Verileriniz her gece yedeklenir; yönetici istediği an Excel listesi ve yedek indirebilir.</p></article>
-<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></div><h3>Klinik portalı</h3><p>Klinikler işi doğrudan size gönderir, tarama dosyası ekler, provayı onaylar ve üretimi canlı izler.</p></article>
+<article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></div><h3>Klinik portalı</h3><p>Klinikler işi doğrudan size gönderir, tarama dosyası ekler, provayı onaylar ve üretimi canlı izler. Laboratuvar + Klinik planında.</p></article>
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></div><h3>RPT analizi</h3><p>Yeniden yapımların nedenini kaydedin; hangi klinikte ve hangi iş türünde yoğunlaştığını görün.</p></article>
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg></div><h3>Sabah özeti bildirimi</h3><p>Her sabah 09.00’da haftanın bitimleri, geçici provaları ve geciken işleri telefonunuza gelir.</p></article>
 <article class="card"><div class="fi"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg></div><h3>Günlük kapasite uyarısı</h3><p>Günlük teslim kapasitenizi girin; dolan günler takvimde işaretlenir, yeni işte uyarı çıkar.</p></article>
@@ -347,7 +389,7 @@ html{scroll-behavior:auto}
 </div>
 </section>
 
-<section class="sec alt" id="nasil" aria-labelledby="h-how">
+<section class="sec" id="nasil" aria-labelledby="h-how">
 <div class="wrap">
 <div class="head"><span class="tag">Nasıl çalışır</span><h2 id="h-how">Dört adımda düzenli bir laboratuvar</h2><p>Mevcut çalışma şeklinizi değiştirmeden, sadece kâğıdı ve dağınık notları ortadan kaldırır.</p></div>
 <ol class="steps">
@@ -372,7 +414,7 @@ html{scroll-behavior:auto}
 </div>
 </section>
 
-<section class="sec" id="moduller" aria-labelledby="h-mod">
+<section class="sec alt" id="moduller" aria-labelledby="h-mod">
 <div class="wrap">
 <div class="head"><span class="tag">Modüller</span><h2 id="h-mod">Tüm iş türleri, tek sistem</h2><p>Sabit protezden hareketliye, implant üstü çalışmalardan tamire kadar laboratuvarınızın yaptığı her işi kaydedin.</p></div>
 <div class="mod">
@@ -397,73 +439,88 @@ html{scroll-behavior:auto}
 </div>
 </section>
 
-<section class="sec alt" id="fiyatlar" aria-labelledby="h-price">
+<section class="sec" id="planlar" aria-labelledby="h-price">
 <div class="wrap">
-<div class="head"><span class="tag">Fiyatlar</span><h2 id="h-price">Laboratuvarınızın büyüklüğüne göre</h2><p>Fiyatlandırma çok yakında açıklanacak. Bilgi için laboratuvarımızla iletişime geçin.</p></div>
-<div class="plans">
-<article class="plan">
-<h3>Başlangıç</h3>
-<p class="for">Tek teknisyenli veya yeni kurulan laboratuvarlar için.</p>
-<p class="price">Yakında</p><p class="price-n">Fiyat bilgisi henüz açıklanmadı</p>
+<div class="head"><span class="tag">Planlar</span><h2 id="h-price">İki plan, sürpriz yok</h2><p>Personel sayısı sınırsız. Plan istediğiniz zaman değişir, verileriniz yerinde kalır.</p></div>
+<div class="plans two">
+<article class="plan" data-plan="lab">
+<h3 data-name>Laboratuvar</h3>
+<p class="for">Klinikleriyle telefon ve WhatsApp üzerinden çalışan laboratuvarlar için.</p>
+<p class="price"><span data-monthly>1.200 ₺</span> <small style="font-size:15px;font-weight:600;color:var(--muted)">/ ay</small></p><p class="price-n">Yıllık ödemede <span data-yearly>12.000 ₺</span></p>
 <ul>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>İş emri ve aşama takibi</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Üretim panosu ve takvim</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Hekim kartları ve cari</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>CSV / JSON yedek</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>İş emri, aşama ve üretim panosu</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Prova ve teslim takvimi</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Hekim kartları, fiyat listesi ve cari</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Raporlar, RPT analizi, yazdırma</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>WhatsApp mesajları ve anlık bildirim</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Sınırsız personel, her gece yedek</li>
+<li class="off"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>Klinik girişi yok</li>
 </ul>
-<a class="btn btn-o" href="./giris.html">Giriş yap</a>
+<a class="btn btn-o" href="#iletisim" data-pick="Laboratuvar">Bu planı istiyorum</a>
 </article>
-<article class="plan hot">
-<span class="badge">Önerilen</span>
-<h3>Laboratuvar</h3>
-<p class="for">Ekip halinde çalışan, düzenli hekim portföyü olan laboratuvarlar için.</p>
-<p class="price">Yakında</p><p class="price-n">Fiyat bilgisi henüz açıklanmadı</p>
+<article class="plan hot" data-plan="lab_klinik">
+<span class="badge">En çok “iş nerde?” sorusunu bitiren</span>
+<h3 data-name>Laboratuvar + Klinik</h3>
+<p class="for">Kliniklerinin işi doğrudan göndermesini ve canlı izlemesini isteyen laboratuvarlar için.</p>
+<p class="price"><span data-monthly>2.500 ₺</span> <small style="font-size:15px;font-weight:600;color:var(--muted)">/ ay</small></p><p class="price-n">Yıllık ödemede <span data-yearly>25.000 ₺</span></p>
 <ul>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Başlangıç’taki her şey</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Hekime özel fiyat ve iskonto</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Teknisyen ve hekim raporları</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>WhatsApp bildirim şablonları</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>İş emri ve ekstre yazdırma</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Laboratuvar planındaki her şey</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Klinik portalı, klinikler için ücretsiz</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Klinikten iş, tarama dosyası ve not</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Prova onayı ve canlı aşama takibi</li>
+<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Klinikte de anlık bildirim</li>
 </ul>
-<a class="btn btn-p" href="./giris.html">Giriş yap</a>
-</article>
-<article class="plan">
-<h3>Kurumsal</h3>
-<p class="for">Birden fazla şubesi veya özel ihtiyaçları olan laboratuvarlar için.</p>
-<p class="price">Teklif alın</p><p class="price-n">İhtiyaca göre fiyatlandırılır</p>
-<ul>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Laboratuvar paketindeki her şey</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Özel aşama ve iş türü kurgusu</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Veri aktarımı desteği</li>
-<li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Öncelikli destek</li>
-</ul>
-<a class="btn btn-o" href="./giris.html">Giriş yap</a>
+<a class="btn btn-p" href="#iletisim" data-pick="Laboratuvar + Klinik">Bu planı istiyorum</a>
 </article>
 </div>
 </div>
 </section>
 
-<section class="sec" id="sss" aria-labelledby="h-faq">
+<section class="sec alt" id="sss" aria-labelledby="h-faq">
 <div class="wrap">
-<div class="head"><span class="tag">SSS</span><h2 id="h-faq">Sık sorulan sorular</h2></div>
+<div class="head"><span class="tag">S.S.S.</span><h2 id="h-faq">Sık sorulan sorular</h2><p>“İş nerde?” dışındaki her şey.</p></div>
 <div class="faq">
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a7" id="q7">İş Nerde’yi kimler kullanır?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a7" role="region" aria-labelledby="q7" hidden><p>Diş protez laboratuvarları. Laboratuvar + Klinik planında, laboratuvarın çalıştığı klinikler de kendi girişleriyle katılır; kliniklerden ücret alınmaz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a8" id="q8">İki plan arasındaki fark ne?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a8" role="region" aria-labelledby="q8" hidden><p>Laboratuvar planı laboratuvarın kendi iş takibi içindir; klinikler sisteme girmez. Laboratuvar + Klinik planında klinikler iş gönderir, dosya ekler, provayı onaylar ve işin aşamasını canlı izler.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a9" id="q9">Nasıl başlarım?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a9" role="region" aria-labelledby="q9" hidden><p>Aşağıdaki iletişim formunu doldurun. Laboratuvarınızı açar, yönetici girişinizi iletiriz. Kurulacak program yok; giriş yapıp ilk işinizi hemen kaydedersiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a10" id="q10">Verilerimi başka laboratuvar görebilir mi?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a10" role="region" aria-labelledby="q10" hidden><p>Hayır. Her laboratuvarın işleri, klinikleri, fiyatları ve cari kayıtları ayrı tutulur; yalnızca kendi hesaplarınız görür.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a11" id="q11">Planı sonradan değiştirebilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a11" role="region" aria-labelledby="q11" hidden><p>Evet. İstediğiniz zaman geçiş yapılır; işleriniz ve kayıtlarınız olduğu gibi kalır.</p></div></div>
 <div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a1" id="q1">Verilerim nerede saklanıyor?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a1" role="region" aria-labelledby="q1" hidden><p>Tüm iş, klinik, fiyat ve cari kayıtlarınız güvenli bir bulut sunucusunda saklanır ve her gece otomatik yedeklenir. Laboratuvardaki herkes, kendi cihazından aynı güncel listeyi görür.</p></div></div>
-<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a2" id="q2">Telefondan kullanabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a2" role="region" aria-labelledby="q2" hidden><p>Evet. Orilab mobil uyumludur; telefon veya tabletin tarayıcısından açıp aşama güncelleyebilir, teslim listesine bakabilir, hekime WhatsApp mesajı gönderebilirsiniz. Ana ekrana kısayol olarak da ekleyebilirsiniz.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a2" id="q2">Telefondan kullanabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a2" role="region" aria-labelledby="q2" hidden><p>Evet. İş Nerde mobil uyumludur; telefon veya tabletin tarayıcısından açıp aşama güncelleyebilir, teslim listesine bakabilir, hekime WhatsApp mesajı gönderebilirsiniz. Ana ekrana kısayol olarak da ekleyebilirsiniz.</p></div></div>
 <div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a3" id="q3">Ekibimle birlikte kullanabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a3" role="region" aria-labelledby="q3" hidden><p>Evet. Ekipteki herkes aynı iş listesini kendi cihazından görür; işlere teknisyen atayabilir, raporları teknisyen bazında izleyebilirsiniz.</p></div></div>
 <div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a4" id="q4">Yedek nasıl alınır?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a4" role="region" aria-labelledby="q4" hidden><p>Verileriniz her gece otomatik olarak yedeklenir. Yönetici, Yedekleme bölümünden iş yedeğini, Excel’de açılan listeyi ve sunucu yedeklerini istediği an indirebilir.</p></div></div>
-<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a5" id="q5">Klinikler nasıl katılır?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a5" role="region" aria-labelledby="q5" hidden><p>Laboratuvarınız kliniğiniz için bir hesap açar. Verilen e-posta ve şifreyle giriş yapıp laboratuvara iş gönderir, üretimi canlı takip edersiniz; ayrı bir kurulum gerekmez.</p></div></div>
+<div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a5" id="q5">Klinikler nasıl katılır?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a5" role="region" aria-labelledby="q5" hidden><p>Laboratuvar + Klinik planındaki laboratuvar, kliniğiniz için bir hesap açar. Verilen e-posta ve şifreyle giriş yapıp iş gönderir, üretimi canlı takip edersiniz; ayrı bir kurulum gerekmez.</p></div></div>
 <div class="qa"><h3><button type="button" aria-expanded="false" aria-controls="a6" id="q6">İş emri ve ekstre yazdırabilir miyim?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button></h3><div class="ans" id="a6" role="region" aria-labelledby="q6" hidden><p>Evet. Her iş emri için işle birlikte gönderilecek bir form, her hekim için de dönemsel cari ekstre yazdırabilir veya PDF olarak kaydedebilirsiniz.</p></div></div>
 </div>
+</div>
+</section>
+
+<section class="sec" id="iletisim" aria-labelledby="h-contact">
+<div class="wrap contact">
+<div class="side-note">
+<div class="head" style="text-align:left;margin:0 0 16px"><span class="tag">İletişim</span><h2 id="h-contact">İş nerde? Burada. Siz nerdesiniz?</h2></div>
+<p>Laboratuvarınızı açalım, planınızı birlikte seçelim. Formu bırakın, size dönelim.</p>
+</div>
+<form class="cform" id="contact-form" novalidate>
+<label>Ad soyad<input name="name" required maxlength="80" autocomplete="name"></label>
+<label>Laboratuvar<input name="lab" maxlength="100" autocomplete="organization"></label>
+<label>Telefon<input name="phone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel"></label>
+<label>E-posta<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+<label class="full">Mesaj<textarea name="message" required maxlength="2000"></textarea></label>
+<label class="hp" aria-hidden="true">Web sitesi<input name="website" tabindex="-1" autocomplete="off"></label>
+<div class="full"><button class="btn btn-p" type="submit">Gönder</button></div>
+<p class="msg full" id="contact-msg" role="status" aria-live="polite"></p>
+</form>
 </div>
 </section>
 
 <section class="cta" aria-labelledby="h-cta">
 <div class="wrap">
 <div class="cta-box">
-<div><h2 id="h-cta">Laboratuvarınızı bugün düzene sokun</h2><p>Laboratuvarımızın size verdiği e-posta ve şifreyle giriş yapın; işlerinizi gönderin ve üretimi canlı takip edin.</p></div>
+<div><h2 id="h-cta">İş gelmeyecek mi? Gelecek. Nerde olduğunu da bileceksiniz.</h2><p>Laboratuvarınız ve klinikleriniz aynı listeye baksın.</p></div>
 <div class="ctas">
-<a class="btn btn-m" href="./giris.html">Giriş yap</a>
-<a class="btn btn-g" href="#sss">Sık sorulan sorular</a>
+<a class="btn btn-m" href="#iletisim">Laboratuvarımı açın</a>
+<a class="btn btn-g" href="./giris.html">Giriş yap</a>
 </div>
 </div>
 </div>
@@ -474,13 +531,13 @@ html{scroll-behavior:auto}
 <div class="wrap">
 <div class="ft">
 <div>
-<a class="brand" href="#top"><img src="./icon.svg" alt="" width="34" height="34">Orilab</a>
-<p>Diş protez laboratuvarları için web tabanlı iş emri, üretim ve cari hesap takip uygulaması.</p>
+<a class="brand" href="#top"><img src="./icon.svg" alt="" width="34" height="34">İş Nerde</a>
+<p>Diş protez laboratuvarları için iş emri, üretim ve cari hesap takip programı.</p>
 </div>
-<div><h2>Ürün</h2><ul><li><a href="#ozellikler">Özellikler</a></li><li><a href="#nasil">Nasıl çalışır</a></li><li><a href="#moduller">Modüller</a></li><li><a href="#fiyatlar">Fiyatlar</a></li></ul></div>
-<div><h2>Başlayın</h2><ul><li><a href="./giris.html">Laboratuvar girişi</a></li><li><a href="./giris.html">Klinik girişi</a></li><li><a href="#sss">Sık sorulan sorular</a></li></ul></div>
+<div><h2>Ürün</h2><ul><li><a href="#nedir">Nedir</a></li><li><a href="#ozellikler">Özellikler</a></li><li><a href="#nasil">Nasıl çalışır</a></li><li><a href="#planlar">Planlar</a></li></ul></div>
+<div><h2>Başlayın</h2><ul><li><a href="./giris.html">Giriş yap</a></li><li><a href="#iletisim">İletişim</a></li><li><a href="#sss">Sık sorulan sorular</a></li></ul></div>
 </div>
-<div class="copy"><span>© <span id="yr">2026</span> Orilab. Tüm hakları saklıdır.</span><span>Diş protez laboratuvarı iş takip programı</span></div>
+<div class="copy"><span>© <span id="yr">2026</span> İş Nerde. Tüm hakları saklıdır.</span><span>İş nerde? Burada.</span></div>
 </div>
 </footer>
 
@@ -492,6 +549,24 @@ nav.querySelectorAll('.menu a,.nav-cta a').forEach(function(a){a.addEventListene
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&nav.classList.contains('open')){nav.classList.remove('open');b.setAttribute('aria-expanded','false');b.focus();}});
 document.querySelectorAll('.qa button').forEach(function(q){q.addEventListener('click',function(){var o=q.getAttribute('aria-expanded')==='true';q.setAttribute('aria-expanded',!o);document.getElementById(q.getAttribute('aria-controls')).hidden=o;});});
 document.getElementById('yr').textContent=new Date().getFullYear();
+var LOCAL=['localhost','127.0.0.1','[::1]'].indexOf(location.hostname)>=0;
+var API=LOCAL?'http://127.0.0.1:8787':'https://orilab-api.orilab-api.workers.dev';
+var tl=function(n){return Number(n||0).toLocaleString('tr-TR')+' ₺';};
+fetch(API+'/api/plans').then(function(r){return r.json();}).then(function(d){(d.plans||[]).forEach(function(p){var el=document.querySelector('[data-plan="'+p.id+'"]');if(!el)return;el.querySelector('[data-name]').textContent=p.name;el.querySelector('[data-monthly]').textContent=tl(p.monthly);el.querySelector('[data-yearly]').textContent=tl(p.yearly);var b=el.querySelector('[data-pick]');if(b)b.dataset.pick=p.name;});}).catch(function(){});
+var form=document.getElementById('contact-form'),msg=document.getElementById('contact-msg');
+document.querySelectorAll('[data-pick]').forEach(function(a){a.addEventListener('click',function(){var m=form.elements.message;if(!m.value.trim())m.value='Plan: '+a.dataset.pick+'\n';});});
+form.addEventListener('submit',function(e){
+e.preventDefault();
+var f=form.elements,btn=form.querySelector('button[type=submit]');
+var body={name:f.name.value.trim(),lab:f.lab.value.trim(),phone:f.phone.value.trim(),email:f.email.value.trim(),message:f.message.value.trim(),website:f.website.value};
+var bad=!body.name||!body.message?'Adınızı ve mesajınızı yazın.':!body.email&&!body.phone?'E-posta veya telefon yazın; yoksa size nerden dönelim?':'';
+msg.className='msg full'+(bad?' bad':'');msg.textContent=bad;if(bad)return;
+btn.disabled=true;msg.textContent='Gönderiliyor…';
+fetch(API+'/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Gönderilemedi.');});})
+.then(function(){form.reset();msg.className='msg full ok';msg.textContent='Mesajınız bize ulaştı. İş nerde diye merak etmeyin; en kısa sürede dönüyoruz.';})
+.catch(function(err){msg.className='msg full bad';msg.textContent=err.message||'Gönderilemedi, biraz sonra yeniden deneyin.';})
+.then(function(){btn.disabled=false;});
+});
 })();
 </script>
 </body>

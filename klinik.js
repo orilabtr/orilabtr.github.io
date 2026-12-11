@@ -87,7 +87,7 @@
     const [title, fn] = pages[page];
     $("#breadcrumb").textContent = title;
     $("#clinic-name").textContent = S.org.name;
-    document.title = title + " · Orilab Klinik";
+    document.title = title + " · İş Nerde";
     for (const a of document.querySelectorAll("[data-page]")) {
       if (a.dataset.page === page) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     }
@@ -125,7 +125,7 @@
       metric("Laboratuvarda", active.filter((j) => j.status !== "talep").length, "Üretimdeki işleriniz", "list", "mint", "lab") +
       metric("Onay bekleyen", waiting, "Laboratuvarın kabul etmesi bekleniyor", "send", "amber", "talep") +
       metric("Prova bekleyen", prova.length, prova.length ? "Sonucu bildirin" : "Bekleyen prova yok", "check", "purple", "prova") +
-      metric("Teslime hazır", ready, ready ? "Teslim almayı onaylayın" : "Hazır iş yok", "box", "blue", "hazir") + "</section>" +
+      metric("Teslime hazır", ready, ready ? "Teslim almayı onaylayın" : "Hazır iş yok. Fırında olabilir.", "box", "blue", "hazir") + "</section>" +
       (overviewFilter ? overviewList(jobs) : "") +
       (readyJobs.length && !overviewFilter ? '<section class="panel"><div class="panel-head"><div><h2>Teslime hazır işler</h2><p>Laboratuvardan çıkmak üzere; teslim aldığınızda işi açıp onaylayın.</p></div></div><div class="row-list">' +
         readyJobs.map((j) => rowButton(j)).join("") + "</div></section>" : "") +
@@ -135,7 +135,7 @@
       (live.length ? live.map((j) => { const st = Live.stageText(j); return '<button type="button" class="live-row" data-open="' + j.id + '">' + Live.icon(j) +
         '<span class="lr-main"><b>' + esc(j.patientCode) + " " + tags(j) + "</b><small>" + esc([j.type, j.doctor].filter(Boolean).join(" · ")) + "</small></span>" +
         '<span class="lr-stage"><b>' + esc(st.label) + "</b>" + (st.detail ? "<small>" + esc(st.detail) + "</small>" : "") + "</span>" + ico("chevron") + "</button>"; }).join("") :
-        '<p class="small-empty pad-x">Şu anda üretim aşamasında işiniz yok.</p>') + "</div></section>" +
+        '<p class="small-empty pad-x">Üretimde işiniz yok. Laboratuvar sizi bekliyor.</p>') + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Son bildirimler</h2><p>Aşama değişiklikleri</p></div><a class="text-button" href="#bildirimler">Tümü ' + ico("chevron") + "</a></div>" +
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section></div>";
   }
@@ -145,7 +145,7 @@
     const list = jobs.filter(FILTERS[overviewFilter] || isActive);
     return '<section class="panel" id="ozet-list"><div class="panel-head"><div><h2>' + METRIC_TITLES[overviewFilter] + " · " + list.length + '</h2></div>' +
       '<button type="button" class="text-button" data-ozet="' + overviewFilter + '">Kapat</button></div><div class="row-list">' +
-      (list.map((j) => rowButton(j)).join("") || '<p class="small-empty pad-x">İş yok.</p>') + "</div></section>";
+      (list.map((j) => rowButton(j)).join("") || '<p class="small-empty pad-x">İş yok. İş nerde?</p>') + "</div></section>";
   }
   function metric(label, value, hint, icon, color, filter) {
     return '<button type="button" class="metric" data-ozet="' + filter + '" aria-pressed="' + (overviewFilter === filter) + '" aria-controls="ozet-list" aria-label="' + label + ": " + value + ' iş"><span><span class="metric-label">' + label + '</span><strong class="metric-number">' + value + '</strong></span><span class="metric-icon ' + color + '">' + ico(icon) + '</span><span class="metric-note">' + hint + "</span></button>";
@@ -182,7 +182,7 @@
   function renderSettings() {
     setTimeout(() => Platform.mountAppCard($("#app-card"), toast), 0);
     return hero("Ayarlar", "", false) +
-      '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; işinizin durumu değişince anında haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
+      '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>İş Nerde’yi telefona kurun; “iş nerde?” diye aramadan haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Görünüm</h2><p>Açık veya koyu tema. Seçim yalnızca bu cihazda geçerlidir.</p></div></div><div class="pad">' + Platform.themePicker() + "</div></section></div>";
   }
 

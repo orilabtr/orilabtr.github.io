@@ -392,7 +392,7 @@ const Platform = (() => {
     return sub && localStorage.getItem(PUSH_KEY) === sub.endpoint ? "acik" : "kapali";
   }
   async function enablePush() {
-    if (!pushSupported()) throw new Error(isIos() ? "iPhone’da bildirim için önce Paylaş → Ana Ekrana Ekle ile Orilab’ı kurun, sonra uygulamadan açın." : "Bu tarayıcı anlık bildirimi desteklemiyor.");
+    if (!pushSupported()) throw new Error(isIos() ? "iPhone’da bildirim için önce Paylaş → Ana Ekrana Ekle ile İş Nerde’yi kurun, sonra uygulamadan açın." : "Bu tarayıcı anlık bildirimi desteklemiyor.");
     const perm = await Notification.requestPermission();
     if (perm !== "granted") throw new Error("Bildirim izni verilmedi. Tarayıcı ayarlarından bu siteye bildirim izni verebilirsiniz.");
     const reg = await swReady;
@@ -423,14 +423,14 @@ const Platform = (() => {
     if (!el) return;
     const [push, inst] = [await pushStatus(), installState()];
     if (!el.isConnected) return;
-    const installHtml = inst === "kurulu" ? '<p class="app-ok">✓ Orilab bu cihazda uygulama olarak kurulu.</p>'
+    const installHtml = inst === "kurulu" ? '<p class="app-ok">✓ İş Nerde bu cihazda uygulama olarak kurulu.</p>'
       : inst === "hazir" ? '<button type="button" class="primary" data-app="install">Telefona / bilgisayara uygulama olarak kur</button>'
-      : inst === "ios" ? '<p class="field-hint"><b>iPhone / iPad:</b> Safari’de alttaki <b>Paylaş</b> düğmesine, sonra <b>Ana Ekrana Ekle</b>’ye dokunun. Orilab ana ekranda uygulama gibi açılır.</p>'
+      : inst === "ios" ? '<p class="field-hint"><b>iPhone / iPad:</b> Safari’de alttaki <b>Paylaş</b> düğmesine, sonra <b>Ana Ekrana Ekle</b>’ye dokunun. İş Nerde ana ekranda uygulama gibi açılır.</p>'
       : '<p class="field-hint"><b>Android:</b> Chrome menüsü (⋮) → <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b>. <b>Bilgisayar:</b> adres çubuğundaki yükle simgesi.</p>';
     const pushHtml = push === "acik" ? '<p class="app-ok">✓ Anlık bildirimler bu cihazda açık.</p><div class="side-actions"><button type="button" class="secondary" data-app="test">Deneme bildirimi gönder</button><button type="button" class="text-button danger" data-app="off">Bu cihazda kapat</button></div>'
       : push === "kapali" ? '<button type="button" class="primary" data-app="on">Bu cihazda anlık bildirimleri aç</button>'
       : push === "engelli" ? '<p class="field-hint">Bildirim izni bu tarayıcıda engellenmiş. Adres çubuğundaki kilit simgesinden bildirimlere izin verip sayfayı yenileyin.</p>'
-      : push === "kurulum" ? '<p class="field-hint">iPhone’da anlık bildirim için önce Orilab’ı ana ekrana ekleyin ve oradan açın; sonra bu düğme görünür.</p>'
+      : push === "kurulum" ? '<p class="field-hint">iPhone’da anlık bildirim için önce İş Nerde’yi ana ekrana ekleyin ve oradan açın; sonra bu düğme görünür.</p>'
       : '<p class="field-hint">Bu tarayıcı anlık bildirimi desteklemiyor.</p>';
     el.innerHTML = appCardCache = '<div class="app-card-row"><h3>Uygulama olarak kur</h3>' + installHtml + '</div><div class="app-card-row"><h3>Anlık bildirim</h3><p class="field-hint">Uygulama kapalıyken bile yeni iş, prova ve teslim haberleri telefonunuza bildirim olarak gelir.</p>' + pushHtml + "</div>";
     el.onclick = async (e) => {

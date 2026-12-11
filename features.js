@@ -162,6 +162,7 @@ async function demoReady() {
   if (!demoSynced) { demoSynced = true; localStore.syncFromServer(); }
   syncAdminNav();
   if (S().settings.labName === "Orilab" && labSession.org.name) { S().settings.labName = labSession.org.name; localStore.save(); }
+  { const sub = document.querySelector(".sidebar .brand small"); if (sub && labSession.org.name) sub.textContent = labSession.org.name; }
   return labSession;
 }
 const toApiJob = (job) => { const { history, ...rest } = job; return { ...rest }; };
@@ -922,7 +923,7 @@ function renderSettings() {
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" : "") +
     (isAdmin() ? '<section class="panel feature-card" id="platform-card" hidden><div class="panel-head"><div><h2>Sistem yöneticisi</h2></div></div><div class="pad form-stack" id="platform-box"></div></section>' : "") +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; yeni iş ve klinik hareketleri anında bildirim olarak gelsin.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>İş Nerde’yi telefona kurun; yeni iş gelince ilk siz duyun.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
     "</div>";
 }
 /* Görünüm (açık / koyu tema) — her hesap kendi cihazında seçer */
@@ -966,7 +967,7 @@ function renderBackupPage() {
     '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Klinik kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
     '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Fiyat ve cari yedeğini indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
     "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki Orilab sürümündeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
+    '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki sürümdeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
     '<div class="pad form-stack"><div class="side-actions"><button type="button" class="secondary" id="legacy-fetch">' + svg("download") + 'Eski sunucudan çek</button>' +
     '<label class="secondary file-button">' + fxSvg("upload") + 'Yedek dosyasından yükle (.json)<input type="file" id="legacy-file" accept="application/json,.json" hidden></label></div>' +
     '<p class="field-hint">Eski sunucu yalnızca sitenizin kendi adresinden (GitHub Pages) erişime izin verir. Bilgisayarda çalışırken eski uygulamadaki “Yedek al” dosyasını kullanın.</p></div></section></div>';
@@ -988,7 +989,7 @@ function importLocal(file) {
       notify("Yedek geri yüklendi.");
       render();
     } catch {
-      notify("Bu dosya Orilab yerel yedeği değil.");
+      notify("Bu dosya İş Nerde yerel yedeği değil.");
     }
   };
   reader.readAsText(file);
@@ -1169,7 +1170,7 @@ function setLogo(file) {
 function printHeader(title) {
   const s = S().settings;
   const logo = /^data:image\//.test(s.logo || "") ? '<img class="p-logo" src="' + s.logo + '" alt="">' : "";
-  return '<header class="p-head"><div class="p-brand">' + logo + '<div><h1>' + escapeHtml(s.labName || "Orilab") + "</h1><p>" + escapeHtml([s.labAddress, s.labPhone, s.labTax].filter(Boolean).join(" · ")) +
+  return '<header class="p-head"><div class="p-brand">' + logo + '<div><h1>' + escapeHtml(s.labName || labSession?.org?.name || "") + "</h1><p>" + escapeHtml([s.labAddress, s.labPhone, s.labTax].filter(Boolean).join(" · ")) +
     '</p></div></div><div class="p-title"><h2>' + title + "</h2><p>" + longDate.format(asDate(today)) + "</p></div></header>";
 }
 function printJob(job) {
@@ -1283,7 +1284,7 @@ async function deliverSelected(clinic, btn) {
 let bulkRunning = false;
 function openBulkDeliver() {
   const ready = jobs.filter((job) => job.status === "hazir").sort((a, b) => (a.clinic || "").localeCompare(b.clinic || "", "tr") || a.id - b.id);
-  if (!ready.length) return notify("Teslime hazır iş yok.");
+  if (!ready.length) return notify("Teslime hazır iş yok. Daha yolda.");
   const groups = new Map();
   for (const job of ready) { const k = job.clinic || "Klinik belirtilmemiş"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(job); }
   const body = [...groups].map(([clinic, list]) => '<fieldset class="bulk-group"><legend>' + escapeHtml(clinic) + "</legend>" +
@@ -1456,7 +1457,7 @@ function openAccountDialog(role) {
 }
 function showCredentials(email, password, name) {
   const link = new URL("./giris.html", location.href).href;
-  const text = "Orilab giriş bilgileriniz\nAdres: " + link + "\nE-posta: " + email + "\nŞifre: " + password;
+  const text = "İş Nerde giriş bilgileriniz\nAdres: " + link + "\nE-posta: " + email + "\nŞifre: " + password;
   openSideDialog("Hesap hazır", '<p>' + escapeHtml(name) + ' için hesap oluşturuldu. Bilgileri kliniğe iletin:</p><pre class="cred-box">' + escapeHtml(text) + "</pre>" +
     '<div class="side-actions"><button type="button" class="secondary" id="cred-copy">Kopyala</button><a class="secondary" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(text) + '">WhatsApp ile gönder</a></div>',
     () => true);
@@ -1480,7 +1481,7 @@ function initFeatures() {
     if (el.dataset.accNew) openAccountDialog(el.dataset.accNew);
     if (el.id === "sessions-refresh") loadSessions();
     if (el.dataset.sessEnd && isAdmin()) {
-      if (!confirm("Bu cihazdaki oturum kapatılsın mı? Cihaz yeniden giriş yapmadan Orilab’ı açamaz ve bildirim almaz.")) return;
+      if (!confirm("Bu cihazdaki oturum kapatılsın mı? Cihaz yeniden giriş yapmadan İş Nerde’yi açamaz ve bildirim almaz.")) return;
       el.disabled = true;
       try { await Platform.endSession(el.dataset.sessEnd); notify("Oturum kapatıldı."); loadSessions(); } catch (error) { notify(error.message); el.disabled = false; }
     }
@@ -1608,7 +1609,7 @@ function initFeatures() {
     const f = event.target.elements;
     for (const name of ["labName", "labPhone", "labAddress", "labTax", "waTemplate"]) S().settings[name] = f[name].value.trim();
     { const n = parseInt(f.dailyCapacity.value, 10); S().settings.dailyCapacity = Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 0; }
-    if (!S().settings.labName) S().settings.labName = "Orilab";
+    if (!S().settings.labName) S().settings.labName = labSession?.org?.name || "";
     if (localStore.save()) notify("Ayarlar kaydedildi.");
     document.activeElement?.blur();
   });

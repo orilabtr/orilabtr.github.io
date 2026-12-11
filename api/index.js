@@ -621,8 +621,8 @@ async function sendPushes(env, items) {
     const page = org.type === "lab" ? "index.html" : "klinik.html";
     const last = list[list.length - 1];
     const msg = list.length > 1
-      ? { title: "Orilab · " + list.length + " yeni bildirim", body: list.map((x) => x.text).join("\n").slice(0, 600), url: "./" + page }
-      : { title: last.title || "Orilab", body: last.text.slice(0, last.long ? 2000 : 600), url: last.url || "./" + page + (last.jobId ? "#is-" + last.jobId : ""), tag: last.tag || (last.jobId ? "is-" + last.jobId : undefined) };
+      ? { title: "İş Nerde · " + list.length + " yeni bildirim", body: list.map((x) => x.text).join("\n").slice(0, 600), url: "./" + page }
+      : { title: last.title || "İş Nerde", body: last.text.slice(0, last.long ? 2000 : 600), url: last.url || "./" + page + (last.jobId ? "#is-" + last.jobId : ""), tag: last.tag || (last.jobId ? "is-" + last.jobId : undefined) };
     const payload = JSON.stringify(msg);
     for (const sub of subs) jobs.push((async () => {
       try {
@@ -1302,7 +1302,7 @@ export default {
         "Access-Control-Allow-Headers": "Content-Type, Authorization, If-None-Match, X-File-Name", "Access-Control-Max-Age": "86400", Vary: "Origin"
       } });
     }
-    if (!pathname.startsWith("/api/")) return new Response("Orilab API", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (!pathname.startsWith("/api/")) return new Response("İş Nerde API", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     // Tarayıcıdan gelen yazma isteklerinde yalnızca izinli siteler
     if (request.method === "POST" && request.headers.get("Origin") && !origin) return respond({ error: "Bu siteden erişime izin verilmiyor." }, 403, "");
     try {
