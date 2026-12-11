@@ -494,3 +494,22 @@ input[type="checkbox"] { accent-color: var(--lila); }
 .sess-dev svg { width: 20px; height: 20px; flex: none; color: var(--lila); }
 .small-btn.warn { color: var(--bordo); border-color: #ecc5d1; }
 @media (max-width: 640px) { .sess-row, .sess-head { flex-wrap: wrap; } }
+
+/* ===== Okunabilirlik ve dokunma (arayüz incelemesi, orilab-78) ===== */
+/* Soluk yazı beyaz üstünde en az 4.5:1 kontrast */
+:root { --faint: #67768b; }
+/* En küçük yazı 11px */
+.badge, .deadline .cell-sub, .deadline-kind, .day-count, .trend-col small, .trend-bars i, .brand small, .nav-group { font-size: 11px; }
+th { font-size: 11px; }
+.cell-sub { font-size: 12px; }
+@media (max-width: 640px) {
+  /* Telefonda dokunma hedefleri en az 44px */
+  .primary, .secondary, .icon-button, .chip, .row-actions .icon-button { min-height: 44px; }
+  .icon-button, .row-actions .icon-button { width: 44px; }
+  .text-button { min-height: 44px; padding-inline: 6px; }
+  .uc-out { width: 44px; height: 44px; }
+  .wa-job { height: 44px; }
+  .select-filter select, .search input { min-height: 44px; }
+  .date-cell[data-label]::before { font-size: 11px; }
+  .day-count { font-size: 10px; }
+}

@@ -516,6 +516,21 @@ const Platform = (() => {
     const prefix = day(d) === day(now) ? "Bugün" : day(d) === day(yesterday) ? "Dün" : d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" });
     return prefix + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
   }
+  /** Klinik ve hekim adlarını karşılaştırma anahtarı: büyük/küçük harf ve fazla boşluk farkı gözetilmez */
+  const nameKey = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
+  /** İşlerdeki bir alanın (clinic / doctor) tekil adları, alfabetik: [{ key, label, count }] */
+  function nameOptions(jobs, field) {
+    const map = new Map();
+    for (const j of jobs || []) {
+      const label = String(j?.[field] || "").trim().replace(/\s+/g, " ");
+      if (!label) continue;
+      const key = nameKey(label);
+      const row = map.get(key) || { key, label, count: 0 };
+      row.count++;
+      map.set(key, row);
+    }
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, "tr"));
+  }
   /** Bitim tarihi geçmiş ve hâlâ bitmemiş iş (today: "YYYY-AA-GG") */
   const isLate = (j, today) => !!(j?.due && j.due < today && !FINISHED.has(j.status));
 
@@ -537,7 +552,7 @@ const Platform = (() => {
   }
 
   const api = {
-    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, frequentTypes, readyAt, isLate, dayTime, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
+    STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, frequentTypes, readyAt, isLate, dayTime, nameKey, nameOptions, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, sessions, endSession, endUserSessions, RPT_CAUSES, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)
   };

@@ -89,7 +89,14 @@ h1 { font-size: clamp(27px,3.4vw,42px); line-height: 1.08; font-weight: 750; let
 h2 { font-size: 18px; font-weight: 730; letter-spacing: -.028em; line-height: 1.2; }
 .panel-head p { color: var(--muted); margin-top: 4px; font-size: 12px; line-height: 1.4; }
 .panel-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; }
-.filters { display: flex; gap: 9px; margin: 0 17px 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 17px 13px; }
+.filters .search { flex: 1 1 220px; }
+.filters .select-filter { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 720px) {
+  .filters .search { flex-basis: 100%; }
+  .filters .select-filter { flex: 1 1 0; }
+  .filters .select-filter select { max-width: none; width: 100%; }
+}
 .search, .select-filter { display: flex; align-items: center; gap: 8px; min-height: 38px; border: 1px solid #e1dded; border-radius: 8px; padding: 0 9px; color: var(--muted); background: #fbfcfd; }
 .search { flex: 1; min-width: 95px; }
 .search:focus-within, .select-filter:focus-within { border-color: #6f5ba7; outline: 2px solid #bab0d5; }

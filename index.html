@@ -15,22 +15,22 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Orilab">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="./icon.svg?v=orilab-77" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=orilab-77">
-  <link rel="stylesheet" href="./theme.css?v=orilab-77">
-  <link rel="stylesheet" href="./dark.css?v=orilab-77">
-  <link rel="stylesheet" href="./dark-theme.css?v=orilab-77">
+  <link rel="icon" href="./icon.svg?v=orilab-78" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-78">
+  <link rel="stylesheet" href="./theme.css?v=orilab-78">
+  <link rel="stylesheet" href="./dark.css?v=orilab-78">
+  <link rel="stylesheet" href="./dark-theme.css?v=orilab-78">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <script src="./platform.js?v=orilab-77" defer></script>
-  <script src="./files.js?v=orilab-77" defer></script>
-  <script src="./features.js?v=orilab-77" defer></script>
-  <script src="./app.js?v=orilab-77" defer></script>
+  <script src="./platform.js?v=orilab-78" defer></script>
+  <script src="./files.js?v=orilab-78" defer></script>
+  <script src="./features.js?v=orilab-78" defer></script>
+  <script src="./app.js?v=orilab-78" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar" id="sidebar" aria-label="Ana menü">
       <a class="brand" href="#panom">
-        <img class="brand-mark" src="./icon.svg?v=orilab-77" width="42" height="42" alt="">
+        <img class="brand-mark" src="./icon.svg?v=orilab-78" width="42" height="42" alt="">
         <span><strong>Orilab</strong><small>Diş protez laboratuvarı</small></span>
       </a>
       <nav class="side-nav" aria-label="Çalışma alanı">
@@ -92,6 +92,8 @@
             <div class="filters">
               <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="İş, klinik veya asistan ara" aria-label="İş kayıtlarında ara"></label>
               <label class="select-filter"><span data-icon="filter"></span><select id="status-filter" aria-label="Aşamaya göre filtrele"><option value="">Tüm aşamalar</option></select></label>
+              <label class="select-filter"><select id="clinic-filter" aria-label="Kliniğe göre filtrele"><option value="">Tüm klinikler</option></select></label>
+              <label class="select-filter"><select id="doctor-filter" aria-label="Hekime göre filtrele"><option value="">Tüm hekimler</option></select></label>
             </div>
             <div class="table-scroll">
               <table>
@@ -100,7 +102,7 @@
               </table>
               <div class="table-empty" id="table-empty" hidden></div>
             </div>
-            <div class="table-footer"><span id="result-count" aria-live="polite"></span><button id="more-jobs" type="button" class="text-button" hidden>Daha fazla göster <span data-icon="chevron"></span></button></div>
+            <div class="table-footer"><span id="result-count" aria-live="polite"></span></div>
           </section>
           <aside class="panel deadlines" id="deadlines" aria-labelledby="deadlines-title">
             <div class="panel-head"><div><h2 id="deadlines-title">Yaklaşan teslimler</h2><p>Bitim ve geçici prova tarihleri</p></div><span class="panel-icon" data-icon="calendar"></span></div>

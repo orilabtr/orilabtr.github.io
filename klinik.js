@@ -103,7 +103,7 @@
   }
 
   function hero(title, sub, action = true) {
-    return '<section class="hero"><div><div class="date-line">' + new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + "</div><h1>" + title + "</h1><p>" + sub + "</p></div>" +
+    return '<section class="hero"><div><div class="date-line">' + new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + "</div><h1>" + title + "</h1>" + (sub ? "<p>" + sub + "</p>" : "") + "</div>" +
       (action ? '<a class="primary new-button" href="#yeni">' + ico("plus") + "Yeni iş gönder</a>" : "") + "</section>";
   }
 
@@ -164,7 +164,7 @@
     const all = myJobs().filter(sameDoctor);
     const list = all.filter(filters[listFilter] || isActive).filter((j) => !q || ["#" + j.id, j.patientCode, j.type, j.doctor, j.teeth].some((v) => String(v || "").toLocaleLowerCase("tr-TR").includes(q)));
     const chip = (k, t) => '<button type="button" class="chip" data-filter="' + k + '" aria-pressed="' + (listFilter === k) + '">' + t + " <b>" + all.filter(filters[k]).length + "</b></button>";
-    return hero("İşler", "Kliniğinizin gönderdiği ve laboratuvarın kliniğiniz adına kaydettiği tüm işler.") +
+    return hero("İşler", "") +
       '<section class="panel"><div class="filters wrap-filters"><div class="chips">' + chip("aktif", "Aktif") + chip("talep", "Onay bekleyen") + chip("lab", "Laboratuvarda") + chip("prova", "Provada") + chip("hazir", "Teslime hazır") + chip("teslim", "Teslim edilen") + chip("tum", "Tümü") + "</div>" +
       doctorSelect("list-doctor") +
       '<label class="search"><span>' + ico("search") + '</span><input id="list-search" type="search" placeholder="Hasta, hekim, iş türü veya diş ara" value="' + esc(listQuery) + '" aria-label="İşlerde ara"></label></div>' +
@@ -174,14 +174,14 @@
 
   function renderNotifications() {
     const notes = Platform.notificationsOf(orgId);
-    return hero("Bildirimler", "Laboratuvarın yaptığı her aşama değişikliği burada.", false) +
+    return hero("Bildirimler", "", false) +
       '<section class="panel"><div class="panel-head"><div><h2>Tüm bildirimler</h2><p>' + notes.filter((n) => !n.read).length + ' okunmamış</p></div><button type="button" class="secondary" id="read-all-2">Tümünü okundu say</button></div>' +
       '<ul class="note-list">' + (notes.map(noteItem).join("") || '<li class="small-empty pad-x">Henüz bildirim yok.</li>') + "</ul></section>";
   }
 
   function renderSettings() {
     setTimeout(() => Platform.mountAppCard($("#app-card"), toast), 0);
-    return hero("Ayarlar", "Bu cihaz için görünüm, telefon uygulaması ve bildirimler.", false) +
+    return hero("Ayarlar", "", false) +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; işinizin durumu değişince anında haber alın.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
       '<section class="panel"><div class="panel-head"><div><h2>Görünüm</h2><p>Açık veya koyu tema. Seçim yalnızca bu cihazda geçerlidir.</p></div></div><div class="pad">' + Platform.themePicker() + "</div></section></div>";
   }
@@ -189,7 +189,7 @@
   function renderAccount() {
     const lab = Platform.labsOf(orgId)[0];
     const doctors = Platform.org(orgId)?.doctors || [];
-    return hero("Klinik hesabı", "Klinik bilgileri, hekimler ve şifre. Tema ve bildirimler Ayarlar’da.", false) +
+    return hero("Klinik hesabı", "", false) +
       '<div class="clinic-grid"><section class="panel"><div class="panel-head"><div><h2>Hekimler</h2><p>İş gönderirken bu listeden hekim seçilir.</p></div></div>' +
       '<ul class="doctor-list">' + (doctors.map((d, i) => '<li><span>' + esc(d) + '</span><button type="button" class="text-button danger" data-doctor-remove="' + i + '">Kaldır</button></li>').join("") || '<li class="small-empty">Henüz hekim eklenmedi.</li>') + "</ul>" +
       '<form id="doctor-form" class="doctor-form pad"><label class="sr-only" for="doctor-input">Hekim adı</label><input id="doctor-input" maxlength="80" placeholder="Örn. Dt. Ayşe Demir" autocomplete="off"><button class="secondary" type="submit">' + ico("plus") + "Ekle</button></form></section>" +
@@ -226,7 +226,7 @@
     const from = repeatFrom;
     repeatFrom = null;
     if (from) setTimeout(() => fillRepeat(from), 0);
-    return hero("Yeni iş gönder", from ? "#" + from.id + " numaralı işin bilgileri dolduruldu. Tarihleri seçip kontrol edin, sonra gönderin." : "İş emri laboratuvara anında düşer; kabul edildiğinde bildirim alırsınız.", false) +
+    return hero("Yeni iş gönder", from ? "#" + from.id + " numaralı işin bilgileri dolduruldu. Tarihleri seçip kontrol edin, sonra gönderin." : "", false) +
       '<form class="panel new-job" id="new-job" novalidate><div class="nj-grid">' +
       '<div class="nj-col"><h2>Hasta ve iş</h2>' +
       '<input type="hidden" name="labId" value="' + labs[0].id + '">' +

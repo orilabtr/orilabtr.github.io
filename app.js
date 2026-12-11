@@ -115,7 +115,6 @@ let ready = false;
 let loadFailure = "";
 let jobsTag = "";
 let metricFilter = "";
-let pageLimit = 10;
 let editId = null;
 let editVersion = null;
 let submissionKey = "";
@@ -222,13 +221,35 @@ function renderMetrics() {
   if (oldFocus) $("#metrics").querySelector('[data-metric="' + oldFocus + '"]')?.focus({ preventScroll: true });
 }
 
+/** Sayfanın temel listesi (aktif, arşiv veya geçici prova); klinik/hekim seçenekleri buradan çıkar */
+function pageJobs() {
+  const list = jobs.filter(selectedPage === "arsiv" ? (job) => !openStatus(job) : openStatus);
+  return selectedPage === "geciprova" ? list.filter(pendingTemporary) : list;
+}
+const byClinic = (key) => (job) => !key || Platform.nameKey(job.clinic) === key;
+const byDoctor = (key) => (job) => !key || Platform.nameKey(job.doctor) === key;
+/** Klinik ve hekim seçeneklerini kurar. Seçim sayfa geçişinde korunur: o sayfada işi olmayan seçim "(0)" ile kalır. */
+function syncPeopleFilters() {
+  const base = pageJobs();
+  const clinicSel = $("#clinic-filter"), doctorSel = $("#doctor-filter");
+  const fill = (select, rows, all) => {
+    const keep = select.value;
+    const keepLabel = select.selectedOptions[0]?.dataset.label || "";
+    const missing = keep && !rows.some((r) => r.key === keep) ? [{ key: keep, label: keepLabel || keep, count: 0 }] : [];
+    select.innerHTML = '<option value="">' + all + "</option>" + [...rows, ...missing].map((r) =>
+      '<option value="' + escapeHtml(r.key) + '" data-label="' + escapeHtml(r.label) + '">' + escapeHtml(r.label) + " (" + r.count + ")</option>").join("");
+    select.value = keep;
+  };
+  fill(clinicSel, Platform.nameOptions(base, "clinic"), "Tüm klinikler");
+  fill(doctorSel, Platform.nameOptions(base.filter(byClinic(clinicSel.value)), "doctor"), "Tüm hekimler");
+}
+
 function filteredJobs() {
   const query = $("#search").value.trim().toLocaleLowerCase("tr-TR");
   const stage = $("#status-filter").value;
   const archive = selectedPage === "arsiv";
   const temporaryView = selectedPage === "geciprova";
-  let list = jobs.filter(archive ? (job) => !openStatus(job) : openStatus);
-  if (temporaryView) list = list.filter(pendingTemporary);
+  let list = pageJobs().filter(byClinic($("#clinic-filter").value)).filter(byDoctor($("#doctor-filter").value));
   if (metricFilter === "today") list = list.filter((job) => job.due === today);
   if (stage === "temporary") list = list.filter(hasTemporary);
   else if (stage) list = list.filter((job) => job.status === stage);
@@ -243,8 +264,9 @@ function filteredJobs() {
 }
 
 function renderJobs() {
+  syncPeopleFilters();
   const list = filteredJobs();
-  const visible = list.slice(0, pageLimit);
+  const visible = list; // tüm kayıtlar gösterilir (sınır yok)
   const temporaryView = selectedPage === "geciprova";
   const dateLabel = temporaryView ? "Geçici prova" : "Bitim";
   const focusedJob = $("#jobs").contains(document.activeElement) ? document.activeElement.dataset.job : null;
@@ -273,7 +295,7 @@ function renderJobs() {
   const empty = $("#table-empty");
   empty.hidden = !!list.length;
   if (!list.length) {
-    const hasFilter = !!($("#search").value || $("#status-filter").value || metricFilter);
+    const hasFilter = !!($("#search").value || $("#status-filter").value || $("#clinic-filter").value || $("#doctor-filter").value || metricFilter);
     const title = !ready ? (loadFailure ? "Kayıtlar yüklenemedi" : "Kayıtlar yükleniyor") : hasFilter ? "Eşleşen iş bulunamadı" :
       selectedPage === "arsiv" ? "Henüz teslim edilen iş yok" : temporaryView ? "Bekleyen geçici prova yok" : "Henüz kayıt yok";
     const hint = hasFilter ? "Aramayı veya aşama filtresini değiştirin." : selectedPage === "arsiv" ? "Teslim edildi aşamasındaki işler burada görünür." :
@@ -282,8 +304,7 @@ function renderJobs() {
       (ready ? "<p>" + hint + "</p>" : "") +
       (ready && !loadFailure && !hasFilter && selectedPage !== "arsiv" ? '<button type="button" class="secondary" data-new>' + icon("plus") + " Yeni iş kaydı</button>" : "");
   }
-  $("#result-count").textContent = list.length > visible.length ? visible.length + " / " + list.length + " kayıt" : list.length + " kayıt";
-  $("#more-jobs").hidden = list.length <= visible.length;
+  $("#result-count").textContent = list.length + " kayıt";
   if (focusedJob) $("#jobs").querySelector('[data-job="' + focusedJob + '"]')?.focus({ preventScroll: true });
 }
 
@@ -439,7 +460,6 @@ function resetFilters() {
   $("#search").value = "";
   $("#status-filter").value = "";
   metricFilter = "";
-  pageLimit = 10;
 }
 
 function setMenu(open, restoreFocus = false) {
@@ -869,17 +889,22 @@ document.addEventListener("click", (event) => {
     const key = button.dataset.metric;
     metricFilter = metricFilter === key ? "" : key;
     $("#status-filter").value = Object.hasOwn(statuses, metricFilter) ? metricFilter : "";
-    pageLimit = 10;
-    render();
+      render();
   }
 });
 $("#status-filter").addEventListener("change", () => {
   metricFilter = "";
-  pageLimit = 10;
   render();
 });
-$("#search").addEventListener("input", () => { pageLimit = 10; renderJobs(); });
-$("#more-jobs").addEventListener("click", () => { pageLimit += 10; renderJobs(); });
+let searchTimer = 0;
+$("#search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderJobs, 120); });
+$("#clinic-filter").addEventListener("change", () => {
+  // Seçili hekimin bu klinikte hiç işi yoksa hekim seçimi sıfırlanır
+  const doctor = $("#doctor-filter").value;
+  if (doctor && !jobs.some((job) => byClinic($("#clinic-filter").value)(job) && byDoctor(doctor)(job))) $("#doctor-filter").value = "";
+  renderJobs();
+});
+$("#doctor-filter").addEventListener("change", () => renderJobs());
 $("#menu-toggle").addEventListener("click", () => setMenu($("#nav-overlay").hidden, true));
 $("#nav-overlay").addEventListener("click", () => setMenu(false, true));
 $("#sidebar").addEventListener("keydown", (event) => { if (event.key === "Escape") setMenu(false, true); });
