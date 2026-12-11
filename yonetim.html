@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <script>try{if(localStorage.getItem("orilab-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex">
+  <title>İş Nerde · Yönetim</title>
+  <link rel="icon" href="./icon.svg?v=orilab-79" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=orilab-79">
+  <link rel="stylesheet" href="./theme.css?v=orilab-79">
+  <link rel="stylesheet" href="./dark.css?v=orilab-79">
+  <link rel="stylesheet" href="./dark-theme.css?v=orilab-79">
+  <link rel="stylesheet" href="./yonetim.css?v=orilab-79">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <script src="./platform.js?v=orilab-79" defer></script>
+  <script src="./yonetim.js?v=orilab-79" defer></script>
+</head>
+<body class="admin-app">
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Yönetim menüsü">
+      <a class="brand" href="#ozet">
+        <img class="brand-mark" src="./icon.svg?v=orilab-79" width="42" height="42" alt="">
+        <span><strong>İş Nerde</strong><small>Yönetim</small></span>
+      </a>
+      <nav class="side-nav" aria-label="Yönetim">
+        <a href="#ozet" data-page="ozet">Genel bakış</a>
+        <a href="#lablar" data-page="lablar">Laboratuvarlar</a>
+        <a href="#klinikler" data-page="klinikler">Klinikler</a>
+        <a href="#hesaplar" data-page="hesaplar">Hesaplar</a>
+        <a href="#planlar" data-page="planlar">Planlar</a>
+        <a href="#mesajlar" data-page="mesajlar">Mesajlar <b class="nav-count" id="msg-count" hidden></b></a>
+        <a href="#yedekler" data-page="yedekler">Yedekler</a>
+      </nav>
+      <div class="side-user"><a class="su-out" href="./giris.html?cikis=1">Çıkış yap</a></div>
+    </aside>
+    <button id="nav-overlay" class="nav-overlay" type="button" aria-label="Menüyü kapat" hidden></button>
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="top-left">
+          <button id="menu-toggle" class="icon-button mobile-menu" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sidebar">☰</button>
+          <a class="mobile-brand" href="#ozet">İş Nerde</a>
+          <span id="breadcrumb">Genel bakış</span>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

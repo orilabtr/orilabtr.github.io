@@ -551,7 +551,23 @@ const Platform = (() => {
     return Math.round(1530 - (1530 - 80) * ((ratio - 0.7) / 0.3));
   }
 
+  /* --- Sistem yönetimi (İş Nerde) --- */
+  const platformData = () => state?.platform || null;
+  const admin = {
+    info: () => call("platformInfo", {}),
+    setup: (password) => call("setupPlatform", { password }),
+    overview: () => call("platformOverview", {}),
+    createLab: (form) => call("createLab", form),
+    updateLab: (labId, patch) => call("updateLab", { labId, ...patch }),
+    savePlans: (plans) => call("savePlans", { plans }),
+    user: (userId, patch) => call("platformUser", { userId, ...patch }),
+    contactDone: (id, done) => call("contactDone", { id, done })
+  };
+  const plans = async () => (await request("/api/plans")).plans;
+  const sendContact = (form) => request("/api/contact", { method: "POST", body: form });
+
   const api = {
+    platformData, admin, plans, sendContact,
     STAGES, TIMELINE, WORK_TYPES, WORK_TYPE_GROUPS, workTypeOptions, frequentTypes, readyAt, isLate, dayTime, nameKey, nameOptions, materialsFor, materialOptions, legacyMaterial, canonicalType, typeKeys, typeFamily, stageView, isImplantType, implantSummary, noteHint, showNoteHint, NOTE_HINT, API, ready, refresh, session, login, logout, needsSetup, setupLab, labOrg, users, createAccount, setPassword, setActive, setFinance,
     deleteAccount, importJobs, labData, saveLabData, setDoctors, org, labsOf, clinicsOf, notificationsOf, markRead, jobsOfLab, jobsOfClinic, job, createJobByClinic, createJobByLab,
     updateJobByLab, deleteJobByLab, clinicAction, uploadFile, fileBlob, downloadFile, deleteFile, fileUsage, backups, backupNow, sessions, endSession, endUserSessions, RPT_CAUSES, downloadBackup, pushStatus, enablePush, disablePush, pushTest, installState, install, mountAppCard, appCardHtml, theme, setTheme, themePicker, isImage, fileSize, FILE_ACCEPT, stageProgress, sinterTemp, onChange: (fn) => listeners.add(fn)

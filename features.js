@@ -882,8 +882,31 @@ document.addEventListener("click", async (e) => {
     btn.disabled = false;
   }
 });
+/** İlk laboratuvarın yöneticisi, İş Nerde sistem yöneticisi hesabını buradan bir kez kurar. */
+async function loadPlatformCard() {
+  const card = $("#platform-card"), box = $("#platform-box");
+  if (!card || !box) return;
+  try {
+    const info = await Platform.admin.info();
+    if (!info.canSetup && !info.ready) return;
+    card.hidden = false;
+    box.innerHTML = info.ready
+      ? '<p class="small-empty">Kurulu · <b>' + escapeHtml(info.email) + "</b></p>"
+      : '<form id="platform-form" class="form-stack"><p class="small-empty">' + escapeHtml(info.email) + "</p>" +
+        '<label>Şifre<input name="p1" type="password" minlength="10" required autocomplete="new-password"></label>' +
+        '<label>Şifre tekrar<input name="p2" type="password" minlength="10" required autocomplete="new-password"></label>' +
+        '<div><button type="submit" class="primary">Kur</button></div></form>';
+  } catch { /* kutu gizli kalır */ }
+}
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "platform-form") return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  if (f.get("p1") !== f.get("p2")) { notify("Şifreler aynı değil."); return; }
+  try { const r = await Platform.admin.setup(String(f.get("p1"))); notify("Sistem yöneticisi kuruldu: " + r.email); loadPlatformCard(); } catch (err) { notify(err.message); }
+});
 function renderSettings() {
-  setTimeout(() => Platform.mountAppCard($("#app-card"), notify), 0);
+  setTimeout(() => { Platform.mountAppCard($("#app-card"), notify); loadPlatformCard(); }, 0);
   const s = S().settings;
   return '<div class="two-col">' + themeSection() + (canFinance() ? '<section class="panel feature-card"><div class="panel-head"><div><h2>Laboratuvar bilgileri</h2><p>İş emri, ekstre ve WhatsApp mesajlarında kullanılır.</p></div></div>' +
     '<form id="settings-form" class="pad form-stack"><div class="form-grid"><label>Laboratuvar adı<input name="labName" maxlength="80" value="' + escapeHtml(s.labName) + '"></label>' +
@@ -898,6 +921,7 @@ function renderSettings() {
     '<label>WhatsApp mesaj şablonu<textarea name="waTemplate" rows="3" maxlength="400" placeholder="Merhaba {hekim}, {hasta} hastanızın {tur} işi: {asama}. Teslim: {teslim}. {lab}">' + escapeHtml(s.waTemplate) + "</textarea>" +
     '<small class="field-hint">Kullanılabilir alanlar: {klinik} {hekim} {hasta} {tur} {asama} {teslim} {prova} {lab}</small></label>' +
     '<div><button type="submit" class="primary">' + svg("check") + "Kaydet</button></div></form></section>" : "") +
+    (isAdmin() ? '<section class="panel feature-card" id="platform-card" hidden><div class="panel-head"><div><h2>Sistem yöneticisi</h2></div></div><div class="pad form-stack" id="platform-box"></div></section>' : "") +
     '<section class="panel feature-card"><div class="panel-head"><div><h2>Telefon uygulaması ve bildirimler</h2><p>Orilab’ı telefona kurun; yeni iş ve klinik hareketleri anında bildirim olarak gelsin.</p></div></div><div class="pad form-stack app-card" id="app-card">' + Platform.appCardHtml() + "</div></section>" +
     "</div>";
 }
@@ -1365,7 +1389,7 @@ function renderAccounts() {
         '<button type="button" class="icon-button ghost" data-acc-delete="' + u.id + '" aria-label="' + escapeHtml(u.email) + ' hesabını sil">' + fxSvg("trash") + "</button>") + "</td></tr>";
   };
   return '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinik hesapları</h2><p>Yalnızca burada açtığınız hesaplar giriş yapabilir. Uygulama, e-postaya göre klinik veya laboratuvar ekranını açar.</p></div>' +
-    '<div class="panel-actions"><button class="secondary" type="button" data-acc-new="lab">' + svg("plus") + 'Laboratuvar personeli</button><button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik hesabı aç</button></div></div>" +
+    '<div class="panel-actions"><button class="secondary" type="button" data-acc-new="lab">' + svg("plus") + 'Laboratuvar personeli</button>' + (labSession?.org?.clinicPortal === false ? "" : '<button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik hesabı aç</button>") + "</div></div>" +
     '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hesap</th><th>E-posta</th><th>Tür</th><th class="num hide-sm">Aktif iş</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
     users.map(row).join("") + "</tbody></table></div>" +
     '<div class="table-footer"><span>' + users.filter((u) => u.role === "clinic").length + " klinik · " + users.filter((u) => u.role === "lab").length + " laboratuvar hesabı</span></div></section>" +

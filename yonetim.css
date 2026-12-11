@@ -1,0 +1,39 @@
+/* İş Nerde yönetim paneli — styles.css + theme.css üstüne yalnızca panele özgü parçalar */
+.admin-app .hero h1 { font-size: 22px; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 16px; }
+.admin-tile { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none; }
+.admin-tile b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.admin-tile span { color: var(--muted); font-size: 13px; }
+.admin-tile:hover, .admin-tile:focus-visible { border-color: var(--teal); }
+.admin-app .panel { margin-top: 16px; }
+.admin-search { margin: 12px 16px; }
+.admin-search input { width: 100%; }
+.admin-empty { padding: 24px 16px; color: var(--muted); }
+.admin-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.admin-app .table-wrap { overflow-x: auto; }
+.admin-app td { white-space: nowrap; }
+.admin-app td:first-child { white-space: normal; min-width: 160px; }
+.admin-app td select { min-height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: #fff; }
+.admin-form { padding: 16px; }
+.admin-form h2 { font-size: 16px; margin-bottom: 12px; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.admin-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.admin-form input, .admin-form select { min-height: 40px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; font: inherit; background: #fff; }
+.admin-form label { min-width: 0; }
+.admin-form input, .admin-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+.admin-buttons { display: flex; gap: 8px; margin-top: 14px; }
+.admin-plan { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-bottom: 12px; }
+.admin-plan legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
+.admin-msgs { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 10px; }
+.admin-msgs li { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.admin-msgs li.is-done { opacity: .6; }
+.admin-msg-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.admin-msg-head span, .admin-msg-head time { color: var(--muted); font-size: 13px; }
+.admin-msgs p { white-space: pre-wrap; margin: 0; }
+.admin-msgs button { justify-self: start; }
+.toast.is-error { background: var(--bordo, #9f1239); color: #fff; }
+@media (max-width: 640px) {
+  .admin-plan { grid-template-columns: 1fr; }
+  .admin-form input, .admin-form select, .admin-app td select { min-height: 44px; }
+}
+[data-theme="dark"] .admin-tile, [data-theme="dark"] .admin-form input, [data-theme="dark"] .admin-form select, [data-theme="dark"] .admin-app td select { background: #1b2030; color: inherit; }

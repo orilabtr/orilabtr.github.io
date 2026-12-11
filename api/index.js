@@ -129,7 +129,8 @@ class Store {
 
 /* ---------- Yardımcılar ---------- */
 const publicUser = (u) => ({ id: u.id, role: u.role, admin: !!u.admin, finance: !!u.finance, active: u.active !== false, name: u.name, email: u.email, phone: u.phone || "", orgId: u.orgId, createdAt: u.createdAt });
-const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], doctors: o.doctors || [], createdAt: o.createdAt });
+const publicOrg = (o) => ({ id: o.id, type: o.type, name: o.name, city: o.city || "", phone: o.phone || "", labIds: o.labIds || [], doctors: o.doctors || [], createdAt: o.createdAt,
+  ...(o.type === "lab" ? { plan: planOf(o).id, clinicPortal: planOf(o).clinics, active: o.active !== false } : {}) });
 /** Hekim adlarını temizler: boşları atar, tekrarları birleştirir, en fazla 60 hekim. */
 function cleanDoctors(list) {
   const out = [];
@@ -225,7 +226,163 @@ async function requireSameLab(store, me, target) {
   const org = target ? await store.org(target.orgId) : null;
   if (!org || !orgInLab(org, me.org.id)) throw new ApiError("Hesap bulunamadı.", 404);
 }
+/* ---------- Sistem yöneticisi (İş Nerde yönetimi), planlar ---------- */
+const PLATFORM_ID = "platform";
+const platformEmail = (env) => emailKey(env?.PLATFORM_EMAIL || "yönetici@isnerde.com");
+const DEFAULT_PLANS = Object.freeze([
+  Object.freeze({ id: "lab", name: "Laboratuvar", clinics: false, monthly: 1200, yearly: 12000 }),
+  Object.freeze({ id: "lab_klinik", name: "Laboratuvar + Klinik", clinics: true, monthly: 2500, yearly: 25000 })
+]);
+const PLAN_IDS = new Set(DEFAULT_PLANS.map((p) => p.id));
+/** Planı olmayan eski laboratuvarlar klinik portalı açık plandadır. */
+const planOf = (lab, plans = DEFAULT_PLANS) => plans.find((p) => p.id === (PLAN_IDS.has(lab?.plan) ? lab.plan : "lab_klinik")) || DEFAULT_PLANS[1];
+function cleanPlans(list) {
+  if (!Array.isArray(list) || !list.length) throw new ApiError("Plan listesi okunamadı.");
+  return DEFAULT_PLANS.map((d) => {
+    const p = list.find((x) => x && x.id === d.id) || d;
+    if (list.some((x) => !x || !PLAN_IDS.has(x.id))) throw new ApiError("Bilinmeyen plan.");
+    const money = (v) => { const n = Math.round(Number(v)); if (!Number.isFinite(n) || n < 0 || n > 10000000) throw new ApiError("Fiyat geçersiz."); return n; };
+    return { id: d.id, name: text(norm(p.name), 40) || d.name, clinics: d.clinics, monthly: money(p.monthly), yearly: money(p.yearly) };
+  });
+}
+/** Girişi engelleyen durum: durdurulmuş laboratuvar veya klinik portalı olmayan plan. Boş metin = serbest. */
+function accessBlock(user, org, labs) {
+  if (!user || user.role === "platform") return "";
+  if (user.role === "lab") return org?.active === false ? "Laboratuvar hesabı durduruldu. Bizimle iletişime geçin." : "";
+  const open = (labs || []).filter((l) => l && l.active !== false && planOf(l).clinics);
+  return open.length ? "" : "Bu laboratuvarın planında klinik girişi yok. Laboratuvarınızla görüşün.";
+}
+async function blockFor(store, user, org) {
+  const labs = user?.role === "clinic" ? await Promise.all((org?.labIds || []).map((id) => store.org(id))) : [];
+  return accessBlock(user, org, labs);
+}
+function requirePlatform(me) {
+  if (me?.user?.role !== "platform") throw new ApiError("Bu işlem yalnızca sistem yöneticisine açık.", 403);
+}
+async function platformPlans(store) { return (await store.org(PLATFORM_ID))?.plans || DEFAULT_PLANS; }
+function cleanContact(a) {
+  if (a?.website) return null; // robot
+  const c = { name: text(norm(a?.name), 80), email: text(emailKey(a?.email), 120), phone: text(norm(a?.phone), 30), lab: text(norm(a?.lab), 100), message: text(a?.message, 2000) };
+  if (!c.name || !c.message.trim()) throw new ApiError("Adınızı ve mesajınızı yazın.");
+  if (!c.email && !c.phone) throw new ApiError("E-posta veya telefon yazın.");
+  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c.email)) throw new ApiError("Geçerli bir e-posta girin.");
+  return c;
+}
+async function platformOverview(store, env) {
+  const [orgs, users, plans, counts, messages] = await Promise.all([store.orgs(), store.users(), platformPlans(store),
+    store.db.prepare("SELECT labId, COUNT(*) AS n, SUM(CASE WHEN json_extract(data, '$.status') NOT IN ('teslim','red') THEN 1 ELSE 0 END) AS open FROM jobs GROUP BY labId").all(),
+    store.db.prepare("SELECT id, at, done, data FROM contact_messages ORDER BY at DESC LIMIT 200").all().catch(() => ({ results: [] }))]);
+  const jobCount = Object.fromEntries((counts?.results || []).map((r) => [r.labId, { jobs: r.n, open: r.open || 0 }]));
+  const labs = orgs.filter((o) => o.type === "lab");
+  const orgName = Object.fromEntries(orgs.map((o) => [o.id, o.name]));
+  return {
+    plans,
+    labs: labs.map((l) => ({ ...publicOrg(l), plan: planOf(l, plans).id, active: l.active !== false,
+      clinics: orgs.filter((o) => o.type === "clinic" && orgInLab(o, l.id)).length,
+      users: users.filter((u) => u.orgId === l.id || orgInLab(orgs.find((o) => o.id === u.orgId), l.id)).length, ...(jobCount[l.id] || { jobs: 0, open: 0 }) })),
+    clinics: orgs.filter((o) => o.type === "clinic").map((c) => ({ ...publicOrg(c), labNames: (c.labIds || []).map((id) => orgName[id] || "") })),
+    users: users.filter((u) => u.role !== "platform").map((u) => {
+      const org = orgs.find((o) => o.id === u.orgId);
+      return { ...publicUser(u), orgName: org?.name || "", labId: org?.type === "lab" ? org.id : (org?.labIds || [])[0] || "" };
+    }),
+    messages: (messages?.results || []).map((m) => ({ id: m.id, at: m.at, done: !!m.done, ...JSON.parse(m.data) }))
+  };
+}
+const platformActions = {
+  /** İlk laboratuvarın yöneticisi sistem yöneticisi hesabını bir kez kurar; e-posta sunucu ayarından gelir. */
+  async setupPlatform(store, me, a, env) {
+    requireAdmin(me);
+    const labs = (await store.orgs()).filter((o) => o.type === "lab").sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || "")));
+    if (labs[0]?.id !== me.org.id) throw new ApiError("Bu işlem yalnızca ilk laboratuvarın yöneticisine açık.", 403);
+    if ((await store.users()).some((u) => u.role === "platform")) throw new ApiError("Sistem yöneticisi zaten kurulmuş.", 409);
+    if (String(a.password || "").length < 10) throw new ApiError("Şifre en az 10 karakter olmalı.", 400);
+    const email = platformEmail(env);
+    if (await store.userByEmail(email)) throw new ApiError("Bu e-posta başka bir hesapta kullanılıyor.", 409);
+    if (!(await store.org(PLATFORM_ID))) store.putOrg({ id: PLATFORM_ID, type: "platform", name: "İş Nerde", plans: DEFAULT_PLANS.map((p) => ({ ...p })), createdAt: now() });
+    const salt = uid();
+    store.putUser({ id: uid(), role: "platform", admin: true, active: true, name: "Sistem yöneticisi", email, phone: "", salt,
+      passHash: await hashPassword(String(a.password), salt), orgId: PLATFORM_ID, createdAt: now(), createdBy: me.user.id });
+    await store.commit();
+    return { email };
+  },
+  async platformInfo(store, me, a, env) {
+    requireAdmin(me);
+    const labs = (await store.orgs()).filter((o) => o.type === "lab").sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || "")));
+    return { ready: (await store.users()).some((u) => u.role === "platform"), canSetup: labs[0]?.id === me.org.id, email: platformEmail(env) };
+  },
+  async platformOverview(store, me, a, env) { requirePlatform(me); return platformOverview(store, env); },
+  async createLab(store, me, a) {
+    requirePlatform(me);
+    const name = text(norm(a.name), 100), adminName = text(norm(a.adminName), 80), email = emailKey(a.adminEmail);
+    if (!name || !adminName) throw new ApiError("Laboratuvar ve yönetici adını girin.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) throw new ApiError("Geçerli bir e-posta girin.");
+    if (String(a.adminPassword || "").length < 8) throw new ApiError("Şifre en az 8 karakter olmalı.");
+    if (await store.userByEmail(email)) throw new ApiError("Bu e-posta ile bir hesap zaten var.");
+    const lab = { id: uid(), type: "lab", name, city: text(norm(a.city), 60), phone: text(a.phone, 30), plan: PLAN_IDS.has(a.plan) ? a.plan : "lab_klinik", active: true, createdAt: now(), createdBy: me.user.id };
+    const salt = uid();
+    store.putOrg(lab);
+    store.putUser({ id: uid(), role: "lab", admin: true, active: true, name: adminName, email, phone: text(a.phone, 30), salt,
+      passHash: await hashPassword(String(a.adminPassword), salt), orgId: lab.id, createdAt: now(), createdBy: me.user.id });
+    await store.commit();
+    return publicOrg(lab);
+  },
+  async updateLab(store, me, a) {
+    requirePlatform(me);
+    const lab = await store.org(a.labId);
+    if (!lab || lab.type !== "lab") throw new ApiError("Laboratuvar bulunamadı.", 404);
+    const next = { ...lab };
+    if (a.name !== undefined) next.name = text(norm(a.name), 100) || lab.name;
+    if (a.city !== undefined) next.city = text(norm(a.city), 60);
+    if (a.phone !== undefined) next.phone = text(a.phone, 30);
+    if (a.plan !== undefined) { if (!PLAN_IDS.has(a.plan)) throw new ApiError("Bilinmeyen plan."); next.plan = a.plan; }
+    if (a.active !== undefined) next.active = !!a.active;
+    if (a.note !== undefined) next.note = text(a.note, 500);
+    store.putOrg(next);
+    await store.commit();
+    return publicOrg(next);
+  },
+  async savePlans(store, me, a) {
+    requirePlatform(me);
+    const plans = cleanPlans(a.plans);
+    const org = (await store.org(PLATFORM_ID)) || { id: PLATFORM_ID, type: "platform", name: "İş Nerde", createdAt: now() };
+    store.putOrg({ ...org, plans });
+    await store.commit();
+    return plans;
+  },
+  /** Herhangi bir hesabı açar/kapatır veya şifresini değiştirir (sistem yöneticisinin kendisi hariç kapatma). */
+  async platformUser(store, me, a) {
+    requirePlatform(me);
+    const target = await store.user(a.userId);
+    if (!target) throw new ApiError("Hesap bulunamadı.", 404);
+    if (a.active !== undefined) {
+      if (target.id === me.user.id && !a.active) throw new ApiError("Kendi hesabınızı kapatamazsınız.");
+      target.active = !!a.active;
+      if (!target.active) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
+    }
+    if (a.password !== undefined) {
+      if (String(a.password).length < 8) throw new ApiError("Şifre en az 8 karakter olmalı.");
+      target.salt = uid();
+      target.passHash = await hashPassword(String(a.password), target.salt);
+      if (target.id !== me.user.id) store.pending.push(store.db.prepare("DELETE FROM sessions WHERE userId = ?").bind(target.id));
+    }
+    if (a.admin !== undefined && target.role === "lab") target.admin = !!a.admin;
+    store.putUser(target);
+    await store.commit();
+    return publicUser(target);
+  },
+  async contactDone(store, me, a) {
+    requirePlatform(me);
+    await store.db.prepare("UPDATE contact_messages SET done = ? WHERE id = ?").bind(a.done ? 1 : 0, text(a.id, 60)).run();
+    return true;
+  }
+};
+
 /** Tüm veritabanını içeren yedekler yalnızca sistemde tek laboratuvar varken laboratuvar yöneticisine açıktır. */
+async function requireBackup(db, me) {
+  if (me?.user?.role === "platform") return;
+  requireAdmin(me);
+  return requireSoleLab(db);
+}
 async function requireSoleLab(db) {
   const r = await db.prepare("SELECT COUNT(*) AS n FROM orgs WHERE type = 'lab'").first();
   if (Number(r?.n || 0) > 1) throw new ApiError("Yedekler sistem yönetiminden alınır.", 403);
@@ -360,9 +517,7 @@ async function dailyBackup(env) {
   return { day, size: gz.length, jobs: tables.jobs.length };
 }
 async function downloadBackup(env, me, day) {
-  requireLab(me);
-  if (!me.user.admin) throw new ApiError("Yedeği yalnızca yönetici indirebilir.", 403);
-  await requireSoleLab(env.DB);
+  await requireBackup(env.DB, me);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !env.FILESDB) throw new ApiError("Yedek bulunamadı.", 404);
   const meta = await env.FILESDB.prepare("SELECT chunks FROM backups WHERE day = ?").bind(day).first();
   if (!meta) throw new ApiError("Yedek bulunamadı.", 404);
@@ -493,6 +648,8 @@ async function authenticate(request, env, store) {
   if (!user || user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 401);
   const org = await store.org(user.orgId);
   if (!org) throw new ApiError("Hesabın kuruluşu bulunamadı.", 401);
+  const blocked = await blockFor(store, user, org);
+  if (blocked) throw new ApiError(blocked, 401);
   // Kayan süre: her gün en fazla bir kez uzat
   const renew = new Date(Date.now() + (SESSION_DAYS - 1) * 864e5).toISOString();
   if (s.expiresAt < renew) await env.DB.prepare("UPDATE sessions SET expiresAt = ? WHERE token = ?").bind(new Date(Date.now() + SESSION_DAYS * 864e5).toISOString(), t).run();
@@ -586,6 +743,9 @@ const clinicJob = (j) => { const o = {}; for (const k of CLINIC_VIEW) if (j[k] !
 async function stateFor(store, me) {
   const { user, org } = me;
   const revision = await store.revision();
+  if (user.role === "platform") {
+    return { revision, me: publicUser(user), org: publicOrg(org), orgs: [], users: [], jobs: [], notifications: [], platform: await platformOverview(store) };
+  }
   if (user.role === "lab") {
     const [orgs, users, jobs, notifications, labRow] = await Promise.all([store.orgs(), store.users(), store.jobsWhere("labId", org.id), store.notifications(org.id),
       store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(org.id).first()]);
@@ -639,6 +799,7 @@ const actions = {
     if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
     const lab = me.org;
     let orgId = lab.id;
+    if (a.role === "clinic" && !planOf(lab).clinics) throw new ApiError("Bu planda klinik girişi yok; klinik hesabı açılamaz.");
     if (a.role === "clinic") {
       const name = text(norm(a.orgName), 100);
       if (!name) throw new ApiError("Klinik / hekim adını girin.");
@@ -774,6 +935,7 @@ const actions = {
     }
     throw new ApiError("Oturum zaten kapanmış.", 404);
   },
+  ...platformActions,
   async endUserSessions(store, me, a) {
     requireAdmin(me);
     const target = await store.user(a.userId);
@@ -788,15 +950,12 @@ const actions = {
     return { ok: true };
   },
   async backups(store, me, a, env) {
-    requireAdmin(me);
-    await requireSoleLab(store.db);
+    await requireBackup(store.db, me);
     if (!env.FILESDB) return [];
     return (await env.FILESDB.prepare("SELECT day, createdAt, size, jobs FROM backups ORDER BY day DESC LIMIT 40").all()).results;
   },
   async backupNow(store, me, a, env) {
-    requireLab(me);
-    if (!me.user.admin) throw new ApiError("Bu işlem için yönetici hesabı gerekir.", 403);
-    await requireSoleLab(store.db);
+    await requireBackup(store.db, me);
     return dailyBackup(env);
   },
   async fileUsage(store, me, a, env) {
@@ -1068,6 +1227,18 @@ async function route(request, env, path, store) {
     return { token: t, imported, state: await stateFor(store, me) };
   }
 
+  if (path === "/api/plans" && method === "GET") {
+    return { plans: (await platformPlans(store)).map(({ id, name, clinics, monthly, yearly }) => ({ id, name, clinics, monthly, yearly })) };
+  }
+  if (path === "/api/contact" && method === "POST") {
+    const c = cleanContact(await readBody(request));
+    if (!c) return { ok: true };
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM contact_messages WHERE at > ?").bind(new Date(Date.now() - 3600e3).toISOString()).first();
+    if (Number(recent?.n || 0) >= 30) throw new ApiError("Şu an çok fazla mesaj var; biraz sonra yeniden deneyin.", 429);
+    await env.DB.prepare("INSERT INTO contact_messages (id, at, done, data) VALUES (?, ?, 0, ?)").bind(uid(), now(), JSON.stringify(c)).run();
+    return { ok: true };
+  }
+
   if (path === "/api/login" && method === "POST") {
     const a = await readBody(request);
     const email = emailKey(a.email);
@@ -1078,9 +1249,11 @@ async function route(request, env, path, store) {
     if (!ok && user && pass.trim() !== pass) ok = safeEqual(user.passHash, await hashPassword(pass.trim(), user.salt));
     if (!ok) { if (!user) await hashPassword(pass, "orilab-yok"); await failDelay(); throw new ApiError("E-posta veya şifre hatalı.", 401); }
     if (user.active === false) throw new ApiError("Bu hesap kapatılmış. Laboratuvarla iletişime geçin.", 403);
-    const t = await openSession(env, user.id, request);
     const org = await store.org(user.orgId);
     if (!org) throw new ApiError("Hesabın kuruluşu bulunamadı. Laboratuvarla iletişime geçin.", 403);
+    const blocked = await blockFor(store, user, org);
+    if (blocked) throw new ApiError(blocked, 403);
+    const t = await openSession(env, user.id, request);
     return { token: t, state: await stateFor(store, { user, org, token: t }) };
   }
 
