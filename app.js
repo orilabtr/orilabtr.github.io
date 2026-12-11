@@ -48,7 +48,7 @@ const pages = {
   raporlar: ["Raporlar", "Raporlar", "Ciro, iş türü, klinik, hekim ve teknisyen bazında laboratuvar performansı."],
   ayarlar: ["Ayarlar", "Ayarlar", "Laboratuvar bilgileri, logo, mesaj şablonu, telefon uygulaması ve bildirimler."],
   yedekleme: ["Yedekleme", "Yedekleme", "Tüm yedekler, CSV dışa aktarma ve geri yükleme tek yerde. Yalnızca yönetici hesabı görür."],
-  hesaplar: ["Klinik hesapları", "Klinik hesapları", "Kliniklere ve personele giriş hesabı açın, şifre yenileyin, hesap kapatın."]
+  hesaplar: ["Hesaplar", "Hesaplar", "Laboratuvar personeli ve klinik girişleri."]
 };
 const scheduleKinds = {
   final: { label: "Bitim", dayLabel: "Bitim", abbr: "B" },

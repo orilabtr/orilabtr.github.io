@@ -227,6 +227,8 @@ async function requireSameLab(store, me, target) {
   if (!org || !orgInLab(org, me.org.id)) throw new ApiError("Hesap bulunamadı.", 404);
 }
 /* ---------- Sistem yöneticisi (İş Nerde yönetimi), planlar ---------- */
+/** Sistemdeki ilk laboratuvar (Orilab): eski sistemden kayıt aktarımı ve sistem yöneticisi kurulumu yalnızca ona açık. */
+const firstLabId = (orgs) => orgs.filter((o) => o.type === "lab").sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || "")))[0]?.id || null;
 const PLATFORM_ID = "platform";
 const platformEmail = (env) => emailKey(env?.PLATFORM_EMAIL || "yönetici@isnerde.com");
 const DEFAULT_PLANS = Object.freeze([
@@ -292,8 +294,7 @@ const platformActions = {
   /** İlk laboratuvarın yöneticisi sistem yöneticisi hesabını bir kez kurar; e-posta sunucu ayarından gelir. */
   async setupPlatform(store, me, a, env) {
     requireAdmin(me);
-    const labs = (await store.orgs()).filter((o) => o.type === "lab").sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || "")));
-    if (labs[0]?.id !== me.org.id) throw new ApiError("Bu işlem yalnızca ilk laboratuvarın yöneticisine açık.", 403);
+    if (firstLabId(await store.orgs()) !== me.org.id) throw new ApiError("Bu işlem yalnızca ilk laboratuvarın yöneticisine açık.", 403);
     if ((await store.users()).some((u) => u.role === "platform")) throw new ApiError("Sistem yöneticisi zaten kurulmuş.", 409);
     if (String(a.password || "").length < 10) throw new ApiError("Şifre en az 10 karakter olmalı.", 400);
     const email = platformEmail(env);
@@ -307,8 +308,7 @@ const platformActions = {
   },
   async platformInfo(store, me, a, env) {
     requireAdmin(me);
-    const labs = (await store.orgs()).filter((o) => o.type === "lab").sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || "")));
-    return { ready: (await store.users()).some((u) => u.role === "platform"), canSetup: labs[0]?.id === me.org.id, email: platformEmail(env) };
+    return { ready: (await store.users()).some((u) => u.role === "platform"), canSetup: firstLabId(await store.orgs()) === me.org.id, email: platformEmail(env) };
   },
   async platformOverview(store, me, a, env) { requirePlatform(me); return platformOverview(store, env); },
   async createLab(store, me, a) {
@@ -751,7 +751,7 @@ async function stateFor(store, me) {
       store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(org.id).first()]);
     const labData = labRow ? { data: labDataFor(user, JSON.parse(labRow.data)), updatedAt: labRow.updatedAt } : null;
     const scope = scopeToLab(orgs, users, org.id);
-    return { revision, me: publicUser(user), org: publicOrg(org), orgs: scope.orgs.map(publicOrg), users: scope.users.map(publicUser), jobs: jobs.map((j) => jobFor(user, j)), notifications, labData };
+    return { revision, me: publicUser(user), org: { ...publicOrg(org), legacyImport: firstLabId(orgs) === org.id }, orgs: scope.orgs.map(publicOrg), users: scope.users.map(publicUser), jobs: jobs.map((j) => jobFor(user, j)), notifications, labData };
   }
   const labs = await Promise.all((org.labIds || []).map((id) => store.org(id)));
   const [jobs, notifications] = await Promise.all([store.jobsWhere("clinicOrgId", org.id), store.notifications(org.id)]);
@@ -868,6 +868,7 @@ const actions = {
   },
   async importJobs(store, me, a) {
     requireAdmin(me);
+    if (firstLabId(await store.orgs()) !== me.org.id) throw new ApiError("Eski kayıt aktarımı bu laboratuvara açık değil.", 403);
     const added = await importLegacy(store, me.org, a.jobs);
     await store.commit();
     return added;

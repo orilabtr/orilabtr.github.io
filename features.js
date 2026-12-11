@@ -34,12 +34,14 @@ const fxIcons = {
 };
 
 /* ---------- Yerel depo (bu cihazda saklanan yönetim verileri) ---------- */
+const OLD_LOCAL_KEY = "orilab-lab-local-v2"; // eski sürüm: laboratuvardan bağımsızdı, başka laboratuvara taşınabiliyordu
 const localStore = {
-  key: "orilab-lab-local-v2",
+  /** Her laboratuvarın bu cihazdaki kopyası ayrı anahtarda; oturum yokken hiçbir şey okunmaz/yazılmaz. */
+  get key() { return labSession?.org?.id ? "orilab-lab-local-v3:" + labSession.org.id : ""; },
   data: null,
   load() {
     let parsed = null;
-    try { parsed = JSON.parse(localStorage.getItem(this.key) || "null"); } catch { parsed = null; }
+    try { parsed = this.key ? JSON.parse(localStorage.getItem(this.key) || "null") : null; } catch { parsed = null; }
     this.data = Object.assign({ prices: {}, clinicPrices: {}, clinics: {}, payments: [], jobPrices: {}, settings: {} }, parsed || {});
     this.data.settings = Object.assign({ labName: "Orilab", labPhone: "", labAddress: "", labTax: "", waTemplate: "" }, this.data.settings);
   },
@@ -55,6 +57,7 @@ const localStore = {
   uploadTimer: null,
   uploading: false,
   save() {
+    if (!this.key) return false;
     try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch { /* sunucu kaydı yeterli */ }
     // Fiyatlar, cari, hekim bilgileri ve ayarlar sunucuya da yazılır (her cihaz aynı veriyi görür)
     if (labSession) {
@@ -93,8 +96,9 @@ const localStore = {
       const keep = this.data.settings;
       // Bu cihazda henüz gönderilmemiş değişiklik varsa kaybolmasın: birleştir
       const merged = this.base ? mergeLabData(this.base, this.data, remote.data) : remote.data;
-      localStorage.setItem(this.key, JSON.stringify(merged));
+      if (this.key) localStorage.setItem(this.key, JSON.stringify(merged));
       this.load();
+      if (!this.key) Object.assign(this.data, merged);
       this.scrub();
       if (!remote.data.settings) this.data.settings = keep;
       this.syncedAt = remote.updatedAt;
@@ -159,7 +163,12 @@ async function demoReady() {
     location.replace("./giris.html");
     throw new Error("Oturum gerekli");
   }
-  if (!demoSynced) { demoSynced = true; localStore.syncFromServer(); }
+  if (!demoSynced) {
+    demoSynced = true;
+    try { localStorage.removeItem(OLD_LOCAL_KEY); } catch { /* */ } // eski ortak kopya hiçbir laboratuvara yüklenmez
+    localStore.load();
+    localStore.syncFromServer();
+  }
   syncAdminNav();
   if (S().settings.labName === "Orilab" && labSession.org.name) { S().settings.labName = labSession.org.name; localStore.save(); }
   { const sub = document.querySelector(".sidebar .brand small"); if (sub && labSession.org.name) sub.textContent = labSession.org.name; }
@@ -214,7 +223,7 @@ function initLabPlatform() {
     $("#user-chip").hidden = false;
     renderLabChrome();
     render();
-    if (isAdmin() && !Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hesaplar") notify("İpucu: Kliniklere hesap açmak için soldaki “Klinik hesapları” bölümünü kullanın.");
+    if (isAdmin() && clinicPortal() && !Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hesaplar") notify("İpucu: Kliniklere giriş açmak için soldaki “Hesaplar” bölümünü kullanın.");
     Platform.onChange(() => {
       if (!Platform.session()) { location.replace("./giris.html"); return; }
       const dataChanged = localStore.syncFromServer();
@@ -937,7 +946,13 @@ const isAdmin = () => !!labSession?.user?.admin;
 const canFinance = () => !!(labSession?.user?.admin || labSession?.user?.finance);
 const noAccess = (text) => '<section class="panel feature-card"><p class="small-empty pad">' + text + "</p></section>";
 /** Menüde yetkiye göre bölümleri göster / gizle */
+/** Planında klinik girişi olan laboratuvar (Laboratuvar + Klinik) */
+const clinicPortal = () => labSession?.org?.clinicPortal !== false;
+const accountsLabel = () => (clinicPortal() ? "Hesaplar" : "Laboratuvar hesapları");
 function syncAdminNav() {
+  const accLink = document.querySelector('.side-nav [data-page="hesaplar"]');
+  if (accLink && accLink.lastChild?.nodeType === 3) accLink.lastChild.textContent = accountsLabel();
+  if (typeof pages === "object" && pages.hesaplar) pages.hesaplar = [accountsLabel(), accountsLabel(), clinicPortal() ? "Laboratuvar personeli ve klinik girişleri." : "Laboratuvar personelinin girişleri."];
   for (const page of ["yedekleme", "hesaplar"]) {
     const link = document.querySelector('.side-nav [data-page="' + page + '"]');
     if (link) link.hidden = !isAdmin();
@@ -967,10 +982,10 @@ function renderBackupPage() {
     '<div class="pad form-stack"><div class="mini-stats"><div><small>Tahsilat</small><b>' + counts.payments + '</b></div><div><small>Klinik kartı</small><b>' + counts.clinics + '</b></div><div><small>Fiyat</small><b>' + counts.prices + "</b></div></div>" +
     '<div class="side-actions"><button type="button" class="secondary" id="local-export">' + svg("download") + 'Fiyat ve cari yedeğini indir</button><label class="secondary file-button">' + fxSvg("upload") + 'Yedekten geri yükle<input type="file" id="local-import" accept="application/json,.json" hidden></label></div>' +
     "</div></section>" +
-    '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki sürümdeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
+    (labSession?.org?.legacyImport ? '<section class="panel feature-card"><div class="panel-head"><div><h2>Eski kayıtları içe aktar</h2><p>Önceki sürümdeki işleri buraya taşıyın. Aynı kayıt iki kez eklenmez.</p></div></div>' +
     '<div class="pad form-stack"><div class="side-actions"><button type="button" class="secondary" id="legacy-fetch">' + svg("download") + 'Eski sunucudan çek</button>' +
     '<label class="secondary file-button">' + fxSvg("upload") + 'Yedek dosyasından yükle (.json)<input type="file" id="legacy-file" accept="application/json,.json" hidden></label></div>' +
-    '<p class="field-hint">Eski sunucu yalnızca sitenizin kendi adresinden (GitHub Pages) erişime izin verir. Bilgisayarda çalışırken eski uygulamadaki “Yedek al” dosyasını kullanın.</p></div></section></div>';
+    '<p class="field-hint">Eski sunucu yalnızca sitenizin kendi adresinden (GitHub Pages) erişime izin verir. Bilgisayarda çalışırken eski uygulamadaki “Yedek al” dosyasını kullanın.</p></div></section>' : "") + "</div>";
 }
 function exportLocal() {
   const file = new Blob([JSON.stringify({ app: "orilab", kind: "local", exportedAt: new Date().toISOString(), data: S() }, null, 2)], { type: "application/json" });
@@ -1375,7 +1390,7 @@ function renderAccounts() {
   syncAdminNav();
   if (!isAdmin()) return '<section class="panel feature-card"><p class="small-empty pad">Hesap açma, şifre ve hesap yönetimi yalnızca yönetici hesabındadır.</p></section>';
   const users = Platform.users();
-  const row = (u) => {
+  const row = (u, withJobs) => {
     const org = Platform.org(u.orgId);
     const open = u.role === "clinic" ? Platform.jobsOfClinic(u.orgId).filter((j) => !["teslim", "red"].includes(j.status)).length : null;
     return '<tr class="job-row' + (u.active === false ? " is-off" : "") + '"><td><span class="cell-main">' + escapeHtml(u.role === "clinic" ? org?.name || u.name : u.name) + "</span>" +
@@ -1383,17 +1398,20 @@ function renderAccounts() {
       '<td><span class="cell-main mono">' + escapeHtml(u.email) + "</span>" + (u.phone ? '<span class="cell-sub">' + escapeHtml(u.phone) + "</span>" : "") + "</td>" +
       '<td><span class="badge ' + (u.role === "clinic" ? "status-kabul" : "status-hekim_onay") + '">' + (u.role === "clinic" ? "Klinik" : "Laboratuvar") + "</span>" +
       (u.active === false ? ' <span class="badge status-gecici_duzeltme">Kapalı</span>' : "") + "</td>" +
-      '<td class="num hide-sm">' + (open == null ? "—" : open) + "</td>" +
+      (withJobs ? '<td class="num hide-sm">' + (open == null ? "—" : open) + "</td>" : "") +
       '<td class="row-actions">' + (u.id === labSession.user.id ? '<span class="cell-sub">Siz</span>' :
         (u.role === "lab" && !u.admin ? '<button type="button" class="secondary small-btn' + (u.finance ? " is-on" : "") + '" data-acc-finance="' + u.id + '" title="Admin: fiyat listesi, cari ve tahsilatları görür; yedekleme ve hesap yönetimini görmez">' + (u.finance ? "Admin’i kaldır" : "Admin yap") + "</button>" : "") +
         '<button type="button" class="secondary small-btn" data-acc-pass="' + u.id + '">Şifre</button><button type="button" class="secondary small-btn" data-acc-toggle="' + u.id + '">' + (u.active === false ? "Aç" : "Kapat") + "</button>" +
         '<button type="button" class="icon-button ghost" data-acc-delete="' + u.id + '" aria-label="' + escapeHtml(u.email) + ' hesabını sil">' + fxSvg("trash") + "</button>") + "</td></tr>";
   };
-  return '<section class="panel feature-card"><div class="panel-head"><div><h2>Klinik hesapları</h2><p>Yalnızca burada açtığınız hesaplar giriş yapabilir. Uygulama, e-postaya göre klinik veya laboratuvar ekranını açar.</p></div>' +
-    '<div class="panel-actions"><button class="secondary" type="button" data-acc-new="lab">' + svg("plus") + 'Laboratuvar personeli</button>' + (labSession?.org?.clinicPortal === false ? "" : '<button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik hesabı aç</button>") + "</div></div>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hesap</th><th>E-posta</th><th>Tür</th><th class="num hide-sm">Aktif iş</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
-    users.map(row).join("") + "</tbody></table></div>" +
-    '<div class="table-footer"><span>' + users.filter((u) => u.role === "clinic").length + " klinik · " + users.filter((u) => u.role === "lab").length + " laboratuvar hesabı</span></div></section>" +
+  const portal = clinicPortal();
+  const shown = portal ? users : users.filter((u) => u.role === "lab");
+  const labCount = users.filter((u) => u.role === "lab").length, clinicCount = users.filter((u) => u.role === "clinic").length;
+  return '<section class="panel feature-card"><div class="panel-head"><div><h2>' + accountsLabel() + "</h2></div>" +
+    '<div class="panel-actions"><button class="' + (portal ? "secondary" : "primary") + '" type="button" data-acc-new="lab">' + svg("plus") + "Laboratuvar personeli</button>" + (portal ? '<button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik girişi aç</button>" : "") + "</div></div>" +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hesap</th><th>E-posta</th><th>Tür</th>' + (portal ? '<th class="num hide-sm">Aktif iş</th>' : "") + '<th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
+    shown.map((u) => row(u, portal)).join("") + "</tbody></table></div>" +
+    '<div class="table-footer"><span>' + (portal ? clinicCount + " klinik · " : "") + labCount + " laboratuvar hesabı</span></div></section>" +
     sessionsSection();
 }
 /* ---------- Açık oturumlar (yalnızca yönetici) ---------- */
@@ -1435,7 +1453,8 @@ const genPassword = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s =
 function openAccountDialog(role) {
   const clinic = role === "clinic";
   const pass = genPassword();
-  openSideDialog(clinic ? "Klinik hesabı aç" : "Laboratuvar personeli ekle",
+  if (clinic && !clinicPortal()) return;
+  openSideDialog(clinic ? "Klinik girişi aç" : "Laboratuvar personeli ekle",
     '<div class="form-grid">' + (clinic ? '<label>Klinik adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği"></label>' : "") +
     '<label>' + (clinic ? "Yetkili kişi" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
     '<label>E-posta (giriş adı)<input name="email" type="email" autocapitalize="none" spellcheck="false" required maxlength="100" autocomplete="off"></label>' +
@@ -1443,7 +1462,7 @@ function openAccountDialog(role) {
     '<label>Şifre<input name="password" autocapitalize="none" spellcheck="false" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
     (clinic ? '<label class="notes">Klinikteki hekimler<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
     '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Hesap klinik adına açılır; klinikteki tüm hekimler bu hesabı kullanır. Klinik adı iş kayıtlarındaki Klinik alanıyla aynıysa o işler kliniğin ekranında görünür. " : "") +
-    "Hesabı oluşturduktan sonra e-posta ve şifreyi kliniğe siz iletin.</p>",
+    "E-posta ve şifreyi " + (clinic ? "kliniğe" : "personele") + " siz iletin.</p>",
     (form) => {
       const data = { role, orgName: form.orgName?.value || "", name: form.name.value, email: form.email.value, phone: form.phone.value, password: form.password.value,
         doctors: form.doctors ? form.doctors.value.split("\n").map((d) => d.trim()).filter(Boolean) : [] };
@@ -1513,7 +1532,7 @@ function initFeatures() {
       if (!confirm(user.email + " hesabı silinsin mi? Kliniğin iş kayıtları silinmez.")) return;
       try { await Platform.deleteAccount(labSession.user, user.id); notify("Hesap silindi."); render(); } catch (error) { notify(error.message); }
     }
-    if (el.id === "legacy-fetch") {
+    if (el.id === "legacy-fetch" && labSession?.org?.legacyImport) {
       try {
         const res = await fetch($('meta[name="protez-api-origin"]').content + "/api/backup", { credentials: "omit", cache: "no-store" });
         const data = await res.json();
