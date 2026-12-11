@@ -211,6 +211,25 @@ const decodeSafe = (v) => { try { return decodeURIComponent(v); } catch { throw 
 const FILES_PER_JOB = 40;
 const FILE_EXT = /\.(stl|ply|obj|3mf|dcm|zip|rar|7z|jpg|jpeg|png|webp|heic|heif|gif|pdf|mp4|mov)$/i;
 const canAccessJob = (me, j) => !!j && (me.user.role === "lab" ? j.labId === me.org.id : j.clinicOrgId === me.org.id);
+
+/* ---------- Laboratuvar kapsamı: her laboratuvar yalnızca kendisini ve bağlı kliniklerini görür ---------- */
+const orgInLab = (o, labId) => !!o && !!labId && (o.type === "lab" ? o.id === labId : o.type === "clinic" && (o.labIds || []).includes(labId));
+function scopeToLab(orgs, users, labId) {
+  const own = orgs.filter((o) => orgInLab(o, labId));
+  const ids = new Set(own.map((o) => o.id));
+  return { orgs: own, users: users.filter((u) => ids.has(u.orgId)) };
+}
+const findLabClinic = (orgs, labId, name) => orgs.find((o) => o.type === "clinic" && (o.labIds || []).includes(labId) && lower(o.name) === lower(name));
+/** Hedef hesap bu laboratuvarın (veya bağlı kliniğinin) değilse yokmuş gibi davranır. */
+async function requireSameLab(store, me, target) {
+  const org = target ? await store.org(target.orgId) : null;
+  if (!org || !orgInLab(org, me.org.id)) throw new ApiError("Hesap bulunamadı.", 404);
+}
+/** Tüm veritabanını içeren yedekler yalnızca sistemde tek laboratuvar varken laboratuvar yöneticisine açıktır. */
+async function requireSoleLab(db) {
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM orgs WHERE type = 'lab'").first();
+  if (Number(r?.n || 0) > 1) throw new ApiError("Yedekler sistem yönetiminden alınır.", 403);
+}
 const safeName = (n) => String(n || "dosya").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 120) || "dosya";
 async function uploadFile(request, env, store, me, url) {
   if (!env.FILESDB) throw new ApiError("Dosya deposu henüz açılmadı.", 503);
@@ -343,6 +362,7 @@ async function dailyBackup(env) {
 async function downloadBackup(env, me, day) {
   requireLab(me);
   if (!me.user.admin) throw new ApiError("Yedeği yalnızca yönetici indirebilir.", 403);
+  await requireSoleLab(env.DB);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !env.FILESDB) throw new ApiError("Yedek bulunamadı.", 404);
   const meta = await env.FILESDB.prepare("SELECT chunks FROM backups WHERE day = ?").bind(day).first();
   if (!meta) throw new ApiError("Yedek bulunamadı.", 404);
@@ -570,7 +590,8 @@ async function stateFor(store, me) {
     const [orgs, users, jobs, notifications, labRow] = await Promise.all([store.orgs(), store.users(), store.jobsWhere("labId", org.id), store.notifications(org.id),
       store.db.prepare("SELECT data, updatedAt FROM lab_data WHERE labId = ?").bind(org.id).first()]);
     const labData = labRow ? { data: labDataFor(user, JSON.parse(labRow.data)), updatedAt: labRow.updatedAt } : null;
-    return { revision, me: publicUser(user), org: publicOrg(org), orgs: orgs.map(publicOrg), users: users.map(publicUser), jobs: jobs.map((j) => jobFor(user, j)), notifications, labData };
+    const scope = scopeToLab(orgs, users, org.id);
+    return { revision, me: publicUser(user), org: publicOrg(org), orgs: scope.orgs.map(publicOrg), users: scope.users.map(publicUser), jobs: jobs.map((j) => jobFor(user, j)), notifications, labData };
   }
   const labs = await Promise.all((org.labIds || []).map((id) => store.org(id)));
   const [jobs, notifications] = await Promise.all([store.jobsWhere("clinicOrgId", org.id), store.notifications(org.id)]);
@@ -590,7 +611,7 @@ function requireAdmin(me) {
 
 async function importLegacy(store, lab, list) {
   let added = 0;
-  const clinics = (await store.orgs()).filter((o) => o.type === "clinic");
+  const clinics = (await store.orgs()).filter((o) => o.type === "clinic" && orgInLab(o, lab.id));
   for (const raw of Array.isArray(list) ? list.slice(0, 5000) : []) {
     if (!raw || typeof raw !== "object") continue;
     const key = raw.submissionKey ? "legacy-" + String(raw.submissionKey).slice(0, 60) : "legacy-" + (raw.id ?? "") + "-" + (raw.updatedAt || raw.received || "");
@@ -621,7 +642,7 @@ const actions = {
     if (a.role === "clinic") {
       const name = text(norm(a.orgName), 100);
       if (!name) throw new ApiError("Klinik / hekim adını girin.");
-      let clinic = (await store.orgs()).find((o) => o.type === "clinic" && lower(o.name) === lower(name));
+      let clinic = findLabClinic(await store.orgs(), lab.id, name);
       if (!clinic) {
         clinic = { id: uid(), type: "clinic", name, city: "", phone: text(a.phone, 30), labIds: [lab.id], doctors: cleanDoctors(a.doctors), createdAt: now() };
         store.putOrg(clinic);
@@ -642,7 +663,7 @@ const actions = {
   async setPassword(store, me, a) {
     const target = await store.user(a.userId);
     if (!target) throw new ApiError("Hesap bulunamadı.", 404);
-    if (target.id !== me.user.id) requireAdmin(me);
+    if (target.id !== me.user.id) { requireAdmin(me); await requireSameLab(store, me, target); }
     if (String(a.password || "").length < 6) throw new ApiError("Şifre en az 6 karakter olmalı.");
     target.salt = uid();
     target.passHash = await hashPassword(String(a.password), target.salt);
@@ -655,6 +676,7 @@ const actions = {
   async setFinance(store, me, a) {
     requireAdmin(me);
     const target = await store.user(a.userId);
+    await requireSameLab(store, me, target);
     if (!target || target.role !== "lab") throw new ApiError("Laboratuvar hesabı bulunamadı.", 404);
     if (target.admin) throw new ApiError("Yönetici hesabı zaten her şeyi görür.");
     target.finance = !!a.finance;
@@ -665,7 +687,7 @@ const actions = {
   async setActive(store, me, a) {
     requireAdmin(me);
     const target = await store.user(a.userId);
-    if (!target) throw new ApiError("Hesap bulunamadı.", 404);
+    await requireSameLab(store, me, target);
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı kapatamazsınız.");
     target.active = !!a.active;
     store.putUser(target);
@@ -677,6 +699,7 @@ const actions = {
     requireAdmin(me);
     const target = await store.user(a.userId);
     if (!target) return true;
+    await requireSameLab(store, me, target);
     if (target.id === me.user.id) throw new ApiError("Kendi hesabınızı silemezsiniz.");
     store.deleteUser(target.id);
     await store.commit();
@@ -732,6 +755,7 @@ const actions = {
       const u = await store.user(r.userId);
       if (!u) continue;
       const org = await store.org(u.orgId);
+      if (!orgInLab(org, me.org.id)) continue; // başka laboratuvarın oturumu
       out.push({ id: await sessionId(r.token), userId: u.id, name: u.name || "", email: u.email, role: u.role, admin: !!u.admin, orgName: org?.name || "",
         device: r.device || "", place: r.place || "", createdAt: r.createdAt || "", lastSeen: r.lastSeen || "", current: r.token === me.token });
     }
@@ -741,9 +765,10 @@ const actions = {
     requireAdmin(me);
     const id = String(a.id || "");
     if (id === await sessionId(me.token)) throw new ApiError("Bu cihazdaki oturumu kapatmak için çıkış yapın.");
-    const rows = (await store.db.prepare("SELECT token FROM sessions").all()).results;
+    const rows = (await store.db.prepare("SELECT token, userId FROM sessions").all()).results;
     for (const r of rows) {
       if (await sessionId(r.token) !== id) continue;
+      await requireSameLab(store, me, await store.user(r.userId));
       await store.db.batch([store.db.prepare("DELETE FROM sessions WHERE token = ?").bind(r.token), store.db.prepare("DELETE FROM push_subs WHERE sessionId = ?").bind(id)]);
       return { ok: true };
     }
@@ -752,7 +777,7 @@ const actions = {
   async endUserSessions(store, me, a) {
     requireAdmin(me);
     const target = await store.user(a.userId);
-    if (!target) throw new ApiError("Hesap bulunamadı.", 404);
+    await requireSameLab(store, me, target);
     if (target.id === me.user.id) {
       const mine = await sessionId(me.token);
       await store.db.batch([store.db.prepare("DELETE FROM sessions WHERE userId = ? AND token <> ?").bind(target.id, me.token),
@@ -764,12 +789,14 @@ const actions = {
   },
   async backups(store, me, a, env) {
     requireAdmin(me);
+    await requireSoleLab(store.db);
     if (!env.FILESDB) return [];
     return (await env.FILESDB.prepare("SELECT day, createdAt, size, jobs FROM backups ORDER BY day DESC LIMIT 40").all()).results;
   },
   async backupNow(store, me, a, env) {
     requireLab(me);
     if (!me.user.admin) throw new ApiError("Bu işlem için yönetici hesabı gerekir.", 403);
+    await requireSoleLab(store.db);
     return dailyBackup(env);
   },
   async fileUsage(store, me, a, env) {
