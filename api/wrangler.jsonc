@@ -8,22 +8,21 @@
     {
       "binding": "DB",
       "database_name": "orilab",
-      "database_id": "5397960d-ddb5-4e91-a9a6-9d1d1ce5d9c9",
+      "database_id": "3e468838-49bc-4bd1-9c4f-feeb6a9fdeb0",
       "migrations_dir": "migrations"
     },
     {
       "binding": "FILESDB",
       "database_name": "orilab-files",
-      "database_id": "f4c6b28c-7f6b-4083-ad7e-599a7f74a396",
+      "database_id": "a1646778-261e-4a5c-8fba-efd7a821cef6",
       "migrations_dir": "migrations-files"
     }
   ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "orilab-dosyalar" }],
   "triggers": { "crons": ["0 0 * * *", "0 6 * * *"] },
   "vars": {
     "PLATFORM_EMAIL": "yönetici@isnerde.com",
     "VAPID_PUBLIC": "BEMxTre_RcIVltK11ErHzyqHhdazGqVEvD5Ie87mOnF_JztMh9KQ_ePZjX0lkepQaHb3e7uS4-9UZd2R6F1qX_o",
-    "ALLOWED_ORIGINS": "https://orilab.net,https://www.orilab.net,https://orilab.orilab-api.workers.dev,https://orilabtr.github.io,https://miracozdennis-max.github.io,http://localhost:8765,http://127.0.0.1:8765",
+    "ALLOWED_ORIGINS": "https://orilab.net,https://www.orilab.net,https://orilab.isnerde.workers.dev,https://orilab.orilab-api.workers.dev,https://orilabtr.github.io,https://miracozdennis-max.github.io,http://localhost:8765,http://127.0.0.1:8765",
     "LEGACY_BACKUP_URL": "https://protez-is-takibi-7k4m.formalibex256.chatgpt.site/api/backup"
   }
 }

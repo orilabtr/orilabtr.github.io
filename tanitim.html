@@ -550,7 +550,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&nav.classLi
 document.querySelectorAll('.qa button').forEach(function(q){q.addEventListener('click',function(){var o=q.getAttribute('aria-expanded')==='true';q.setAttribute('aria-expanded',!o);document.getElementById(q.getAttribute('aria-controls')).hidden=o;});});
 document.getElementById('yr').textContent=new Date().getFullYear();
 var LOCAL=['localhost','127.0.0.1','[::1]'].indexOf(location.hostname)>=0;
-var API=LOCAL?'http://127.0.0.1:8787':'https://orilab-api.orilab-api.workers.dev';
+var API=LOCAL?'http://127.0.0.1:8787':'https://orilab-api.isnerde.workers.dev';
 var tl=function(n){return Number(n||0).toLocaleString('tr-TR')+' ₺';};
 fetch(API+'/api/plans').then(function(r){return r.json();}).then(function(d){(d.plans||[]).forEach(function(p){var el=document.querySelector('[data-plan="'+p.id+'"]');if(!el)return;el.querySelector('[data-name]').textContent=p.name;el.querySelector('[data-monthly]').textContent=tl(p.monthly);el.querySelector('[data-yearly]').textContent=tl(p.yearly);var b=el.querySelector('[data-pick]');if(b)b.dataset.pick=p.name;});}).catch(function(){});
 var form=document.getElementById('contact-form'),msg=document.getElementById('contact-msg');

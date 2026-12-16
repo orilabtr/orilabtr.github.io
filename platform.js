@@ -3,7 +3,7 @@
    Veriler Orilab API'de (Cloudflare Worker + D1) tutulur; her cihaz aynı kayıtları görür.
    Okuma işlevleri önbellekten eşzamanlı çalışır, değişiklik yapan işlevler Promise döndürür. */
 const Platform = (() => {
-  const PROD_API = "https://orilab-api.orilab-api.workers.dev";
+  const PROD_API = "https://orilab-api.isnerde.workers.dev";
   const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   const API = (LOCAL && localStorage.getItem("orilab-api")) || (LOCAL ? "http://127.0.0.1:8787" : PROD_API);
   const TOKEN_KEY = "orilab-token-v3";
