@@ -223,7 +223,7 @@ function initLabPlatform() {
     $("#user-chip").hidden = false;
     renderLabChrome();
     render();
-    if (isAdmin() && clinicPortal() && !Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hesaplar") notify("İpucu: Kliniklere giriş açmak için soldaki “Hesaplar” bölümünü kullanın.");
+    if (isAdmin() && clinicPortal() && !Platform.users().some((u) => u.role === "clinic") && location.hash !== "#hekimler") notify("İpucu: Kliniğe giriş açmak için Klinikler’de kliniği açın.");
     Platform.onChange(() => {
       if (!Platform.session()) { location.replace("./giris.html"); return; }
       const dataChanged = localStore.syncFromServer();
@@ -560,7 +560,8 @@ function openClinicDialog(key) {
       '<div class="side-actions"><button type="button" class="secondary" data-print-statement="' + escapeHtml(key) + '">' + fxSvg("printer") + "Ekstre yazdır</button>" +
       '<button type="button" class="secondary" data-pay-for="' + escapeHtml(clinic.name) + '">' + fxSvg("wallet") + "Tahsilat ekle</button>" +
       (card.phone ? '<a class="secondary" target="_blank" rel="noopener" href="' + waLink(card.phone, "Merhaba " + clinic.name + ", güncel bakiyeniz " + fmtMoney(book.balance) + ". " + S().settings.labName) + '">' + fxSvg("message") + "WhatsApp</a>" : "") + "</div>" : "") +
-    (book ? '<h3 class="sub-title">Son işler</h3><ul class="plain-list">' + (recent.map((job) => '<li><button type="button" class="link-row" data-job="' + job.id + '"><span>' + escapeHtml(jobTitle(job)) +
+    clinicLoginSection(org, clinic?.name || card.name) +
+    (book ?'<h3 class="sub-title">Son işler</h3><ul class="plain-list">' + (recent.map((job) => '<li><button type="button" class="link-row" data-job="' + job.id + '"><span>' + escapeHtml(jobTitle(job)) +
         '<small>' + escapeHtml(job.type || "") + " · " + displayDate(job.received) + '</small></span><span class="badge status-' + job.status + '">' + statuses[job.status] + "</span></button></li>").join("") || "<li class=\"small-empty\">İş yok</li>") + "</ul>" : ""),
     (form) => {
       const name = form.name.value.trim().replace(/\s+/g, " ");
@@ -571,9 +572,45 @@ function openClinicDialog(key) {
       localStore.save();
       const account = clinicOrgByName(name);
       if (account) Platform.setDoctors(account.id, doctors).catch((error) => notify("Hekim listesi kliniğe iletilemedi: " + error.message));
+      const loginEmail = form.loginEmail?.value.trim();
+      const hasLogin = !!account && Platform.users().some((u) => u.orgId === account.id);
+      if (!hasLogin && loginEmail && canOpenClinicLogin()) {
+        createClinicLogin({ orgName: name, email: loginEmail, password: form.loginPassword.value, phone: form.phone.value, doctors });
+        return "pending";
+      }
       notify("Klinik kartı kaydedildi.");
       return true;
     }, clinic && !clinic.jobs.length && !org ? () => { delete S().clinics[key]; localStore.save(); notify("Klinik kartı silindi."); } : null);
+  $("#side-dialog").dataset.clinicKey = key || "";
+}
+/* Klinik girişi: Klinikler kartında açılır ve yönetilir (yalnızca yönetici, Laboratuvar + Klinik planı) */
+const canOpenClinicLogin = () => isAdmin() && clinicPortal();
+function clinicLoginSection(org, name) {
+  if (!canOpenClinicLogin()) return "";
+  const users = org ? Platform.users().filter((u) => u.orgId === org.id) : [];
+  if (!users.length) {
+    return '<h3 class="sub-title">Klinik girişi</h3><div class="form-grid">' +
+      '<label>Giriş e-postası<input name="loginEmail" type="email" autocapitalize="none" spellcheck="false" maxlength="100" autocomplete="off" placeholder="Boş bırakılırsa giriş açılmaz"></label>' +
+      '<label>Şifre<input name="loginPassword" autocapitalize="none" spellcheck="false" minlength="6" value="' + genPassword() + '" autocomplete="off"></label></div>';
+  }
+  return '<h3 class="sub-title">Klinik girişi</h3><ul class="plain-list">' + users.map((u) =>
+    '<li class="login-row' + (u.active === false ? " is-off" : "") + '"><span><b class="mono">' + escapeHtml(u.email) + "</b>" +
+    (u.active === false ? ' <span class="badge status-gecici_duzeltme">Kapalı</span>' : "") + "</span>" +
+    '<span class="row-actions"><button type="button" class="secondary small-btn" data-acc-pass="' + u.id + '">Şifre</button>' +
+    '<button type="button" class="secondary small-btn" data-acc-toggle="' + u.id + '">' + (u.active === false ? "Aç" : "Kapat") + "</button>" +
+    '<button type="button" class="icon-button ghost" data-acc-delete="' + u.id + '" aria-label="' + escapeHtml(u.email) + ' girişini sil">' + fxSvg("trash") + "</button></span></li>").join("") +
+    '</ul><div class="side-actions"><button type="button" class="secondary" data-clinic-login="' + escapeHtml(name) + '">' + svg("plus") + "Giriş ekle</button></div>";
+}
+function createClinicLogin(data) {
+  Platform.createAccount(labSession.user, { role: "clinic", name: "", ...data }).then(() => {
+    $("#side-dialog").close();
+    render();
+    showCredentials(data.email, data.password, data.orgName);
+  }).catch((error) => { $("#side-error").textContent = error.message; $("#side-error").hidden = false; });
+}
+function reopenClinicCard() {
+  const key = $("#side-dialog").open && $("#side-dialog").dataset.clinicKey;
+  if (key) openClinicDialog(key);
 }
 const waLink = (phone, text) => {
   let digits = String(phone || "").replace(/\D/g, "");
@@ -948,11 +985,11 @@ const noAccess = (text) => '<section class="panel feature-card"><p class="small-
 /** Menüde yetkiye göre bölümleri göster / gizle */
 /** Planında klinik girişi olan laboratuvar (Laboratuvar + Klinik) */
 const clinicPortal = () => labSession?.org?.clinicPortal !== false;
-const accountsLabel = () => (clinicPortal() ? "Hesaplar" : "Laboratuvar hesapları");
+const accountsLabel = () => "Laboratuvar hesapları";
 function syncAdminNav() {
   const accLink = document.querySelector('.side-nav [data-page="hesaplar"]');
   if (accLink && accLink.lastChild?.nodeType === 3) accLink.lastChild.textContent = accountsLabel();
-  if (typeof pages === "object" && pages.hesaplar) pages.hesaplar = [accountsLabel(), accountsLabel(), clinicPortal() ? "Laboratuvar personeli ve klinik girişleri." : "Laboratuvar personelinin girişleri."];
+  if (typeof pages === "object" && pages.hesaplar) pages.hesaplar = [accountsLabel(), accountsLabel(), "Laboratuvar personelinin girişleri."];
   for (const page of ["yedekleme", "hesaplar"]) {
     const link = document.querySelector('.side-nav [data-page="' + page + '"]');
     if (link) link.hidden = !isAdmin();
@@ -1025,6 +1062,7 @@ function openSideDialog(title, body, onSubmit, onDelete = null, submitLabel = "K
   $("#side-delete").hidden = !onDelete;
   sideSubmit = onSubmit;
   sideDelete = onDelete;
+  dlg.dataset.clinicKey = "";
   dlg.showModal();
   $("#side-body").scrollTop = 0;
 }
@@ -1389,29 +1427,22 @@ function renderAccounts() {
   if (!labSession) return '<section class="panel feature-card"><div class="pad"><p class="small-empty">Yükleniyor…</p></div></section>';
   syncAdminNav();
   if (!isAdmin()) return '<section class="panel feature-card"><p class="small-empty pad">Hesap açma, şifre ve hesap yönetimi yalnızca yönetici hesabındadır.</p></section>';
-  const users = Platform.users();
-  const row = (u, withJobs) => {
-    const org = Platform.org(u.orgId);
-    const open = u.role === "clinic" ? Platform.jobsOfClinic(u.orgId).filter((j) => !["teslim", "red"].includes(j.status)).length : null;
-    return '<tr class="job-row' + (u.active === false ? " is-off" : "") + '"><td><span class="cell-main">' + escapeHtml(u.role === "clinic" ? org?.name || u.name : u.name) + "</span>" +
-      '<span class="cell-sub">' + escapeHtml(u.role === "clinic" ? u.name : "Laboratuvar" + (u.admin ? " · yönetici" : u.finance ? " · admin (fiyat ve cari)" : "")) + "</span></td>" +
+  const users = Platform.users().filter((u) => u.role === "lab");
+  const row = (u) => {
+    return '<tr class="job-row' + (u.active === false ? " is-off" : "") + '"><td><span class="cell-main">' + escapeHtml(u.name) + "</span>" +
+      '<span class="cell-sub">' + escapeHtml(u.admin ? "Yönetici" : u.finance ? "Admin (fiyat ve cari)" : "Personel") + "</span></td>" +
       '<td><span class="cell-main mono">' + escapeHtml(u.email) + "</span>" + (u.phone ? '<span class="cell-sub">' + escapeHtml(u.phone) + "</span>" : "") + "</td>" +
-      '<td><span class="badge ' + (u.role === "clinic" ? "status-kabul" : "status-hekim_onay") + '">' + (u.role === "clinic" ? "Klinik" : "Laboratuvar") + "</span>" +
-      (u.active === false ? ' <span class="badge status-gecici_duzeltme">Kapalı</span>' : "") + "</td>" +
-      (withJobs ? '<td class="num hide-sm">' + (open == null ? "—" : open) + "</td>" : "") +
+      "<td>" + (u.active === false ? '<span class="badge status-gecici_duzeltme">Kapalı</span>' : '<span class="badge status-hekim_onay">Açık</span>') + "</td>" +
       '<td class="row-actions">' + (u.id === labSession.user.id ? '<span class="cell-sub">Siz</span>' :
         (u.role === "lab" && !u.admin ? '<button type="button" class="secondary small-btn' + (u.finance ? " is-on" : "") + '" data-acc-finance="' + u.id + '" title="Admin: fiyat listesi, cari ve tahsilatları görür; yedekleme ve hesap yönetimini görmez">' + (u.finance ? "Admin’i kaldır" : "Admin yap") + "</button>" : "") +
         '<button type="button" class="secondary small-btn" data-acc-pass="' + u.id + '">Şifre</button><button type="button" class="secondary small-btn" data-acc-toggle="' + u.id + '">' + (u.active === false ? "Aç" : "Kapat") + "</button>" +
         '<button type="button" class="icon-button ghost" data-acc-delete="' + u.id + '" aria-label="' + escapeHtml(u.email) + ' hesabını sil">' + fxSvg("trash") + "</button>") + "</td></tr>";
   };
-  const portal = clinicPortal();
-  const shown = portal ? users : users.filter((u) => u.role === "lab");
-  const labCount = users.filter((u) => u.role === "lab").length, clinicCount = users.filter((u) => u.role === "clinic").length;
   return '<section class="panel feature-card"><div class="panel-head"><div><h2>' + accountsLabel() + "</h2></div>" +
-    '<div class="panel-actions"><button class="' + (portal ? "secondary" : "primary") + '" type="button" data-acc-new="lab">' + svg("plus") + "Laboratuvar personeli</button>" + (portal ? '<button class="primary" type="button" data-acc-new="clinic">' + svg("plus") + "Klinik girişi aç</button>" : "") + "</div></div>" +
-    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Hesap</th><th>E-posta</th><th>Tür</th>' + (portal ? '<th class="num hide-sm">Aktif iş</th>' : "") + '<th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
-    shown.map((u) => row(u, portal)).join("") + "</tbody></table></div>" +
-    '<div class="table-footer"><span>' + (portal ? clinicCount + " klinik · " : "") + labCount + " laboratuvar hesabı</span></div></section>" +
+    '<div class="panel-actions"><button class="primary" type="button" data-acc-new="lab">' + svg("plus") + "Laboratuvar personeli</button></div></div>" +
+    '<div class="table-scroll"><table class="data-table"><thead><tr><th>Personel</th><th>E-posta</th><th>Durum</th><th><span class="sr-only">İşlemler</span></th></tr></thead><tbody>' +
+    users.map(row).join("") + "</tbody></table></div>" +
+    '<div class="table-footer"><span>' + users.length + " laboratuvar hesabı</span></div></section>" +
     sessionsSection();
 }
 /* ---------- Açık oturumlar (yalnızca yönetici) ---------- */
@@ -1450,26 +1481,23 @@ async function loadSessions() {
   }).join("") : '<p class="small-empty pad">Açık oturum yok.</p>';
 }
 const genPassword = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; const r = crypto.getRandomValues(new Uint32Array(10)); for (const n of r) s += c[n % c.length]; return s; };
-function openAccountDialog(role) {
+function openAccountDialog(role, orgName = "") {
   const clinic = role === "clinic";
-  const pass = genPassword();
-  if (clinic && !clinicPortal()) return;
-  openSideDialog(clinic ? "Klinik girişi aç" : "Laboratuvar personeli ekle",
-    '<div class="form-grid">' + (clinic ? '<label>Klinik adı<input name="orgName" list="clinic-options" required maxlength="100" placeholder="Örn. Gülüş Diş Kliniği"></label>' : "") +
-    '<label>' + (clinic ? "Yetkili kişi" : "Ad soyad") + '<input name="name" maxlength="80"' + (clinic ? ' placeholder="Örn. Klinik sorumlusu"' : " required") + '></label>' +
+  if (clinic && (!canOpenClinicLogin() || !orgName)) return;
+  openSideDialog(clinic ? orgName + " · giriş ekle" : "Laboratuvar personeli ekle",
+    '<div class="form-grid">' + (clinic ? "" : '<label>Ad soyad<input name="name" maxlength="80" required></label>') +
     '<label>E-posta (giriş adı)<input name="email" type="email" autocapitalize="none" spellcheck="false" required maxlength="100" autocomplete="off"></label>' +
     '<label>Telefon<input name="phone" type="tel" maxlength="20"></label>' +
-    '<label>Şifre<input name="password" autocapitalize="none" spellcheck="false" required minlength="6" value="' + pass + '" autocomplete="off"></label></div>' +
-    (clinic ? '<label class="notes">Klinikteki hekimler<textarea name="doctors" rows="3" maxlength="3000" placeholder="Her satıra bir hekim&#10;Örn. Dt. Ayşe Demir"></textarea></label>' : "") +
-    '<p class="field-hint" style="margin-top:10px">' + (clinic ? "Hesap klinik adına açılır; klinikteki tüm hekimler bu hesabı kullanır. Klinik adı iş kayıtlarındaki Klinik alanıyla aynıysa o işler kliniğin ekranında görünür. " : "") +
-    "E-posta ve şifreyi " + (clinic ? "kliniğe" : "personele") + " siz iletin.</p>",
+    '<label>Şifre<input name="password" autocapitalize="none" spellcheck="false" required minlength="6" value="' + genPassword() + '" autocomplete="off"></label></div>' +
+    '<p class="field-hint" style="margin-top:10px">E-posta ve şifreyi ' + (clinic ? "kliniğe" : "personele") + " siz iletin.</p>",
     (form) => {
-      const data = { role, orgName: form.orgName?.value || "", name: form.name.value, email: form.email.value, phone: form.phone.value, password: form.password.value,
-        doctors: form.doctors ? form.doctors.value.split("\n").map((d) => d.trim()).filter(Boolean) : [] };
+      const base = { email: form.email.value, phone: form.phone.value, password: form.password.value };
+      if (clinic) { createClinicLogin({ ...base, orgName, doctors: [] }); return "pending"; }
+      const data = { ...base, role: "lab", orgName: "", name: form.name.value, doctors: [] };
       Platform.createAccount(labSession.user, data).then(() => {
         $("#side-dialog").close();
         render();
-        showCredentials(data.email, data.password, clinic ? data.orgName : data.name);
+        showCredentials(data.email, data.password, data.name);
       }).catch((error) => { $("#side-error").textContent = error.message; $("#side-error").hidden = false; });
       return "pending";
     });
@@ -1477,7 +1505,7 @@ function openAccountDialog(role) {
 function showCredentials(email, password, name) {
   const link = new URL("./giris.html", location.href).href;
   const text = "İş Nerde giriş bilgileriniz\nAdres: " + link + "\nE-posta: " + email + "\nŞifre: " + password;
-  openSideDialog("Hesap hazır", '<p>' + escapeHtml(name) + ' için hesap oluşturuldu. Bilgileri kliniğe iletin:</p><pre class="cred-box">' + escapeHtml(text) + "</pre>" +
+  openSideDialog("Hesap hazır", '<p>' + escapeHtml(name) + ' için hesap oluşturuldu. Bilgileri iletin:</p><pre class="cred-box">' + escapeHtml(text) + "</pre>" +
     '<div class="side-actions"><button type="button" class="secondary" id="cred-copy">Kopyala</button><a class="secondary" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(text) + '">WhatsApp ile gönder</a></div>',
     () => true);
   $("#cred-copy").addEventListener("click", () => navigator.clipboard?.writeText(text).then(() => notify("Kopyalandı.")).catch(() => notify("Kopyalanamadı; metni seçip kopyalayın.")));
@@ -1498,6 +1526,7 @@ function initFeatures() {
     const el = event.target.closest("button");
     if (!el || !labSession) return;
     if (el.dataset.accNew) openAccountDialog(el.dataset.accNew);
+    if (el.dataset.clinicLogin) openAccountDialog("clinic", el.dataset.clinicLogin);
     if (el.id === "sessions-refresh") loadSessions();
     if (el.dataset.sessEnd && isAdmin()) {
       if (!confirm("Bu cihazdaki oturum kapatılsın mı? Cihaz yeniden giriş yapmadan İş Nerde’yi açamaz ve bildirim almaz.")) return;
@@ -1525,12 +1554,12 @@ function initFeatures() {
     }
     if (el.dataset.accToggle) {
       const user = Platform.users().find((u) => u.id === el.dataset.accToggle);
-      try { await Platform.setActive(labSession.user, user.id, user.active === false); notify(user.email + (user.active === false ? " açıldı." : " kapatıldı; artık giriş yapamaz.")); render(); } catch (error) { notify(error.message); }
+      try { await Platform.setActive(labSession.user, user.id, user.active === false); notify(user.email + (user.active === false ? " açıldı." : " kapatıldı; artık giriş yapamaz.")); render(); reopenClinicCard(); } catch (error) { notify(error.message); }
     }
     if (el.dataset.accDelete) {
       const user = Platform.users().find((u) => u.id === el.dataset.accDelete);
       if (!confirm(user.email + " hesabı silinsin mi? Kliniğin iş kayıtları silinmez.")) return;
-      try { await Platform.deleteAccount(labSession.user, user.id); notify("Hesap silindi."); render(); } catch (error) { notify(error.message); }
+      try { await Platform.deleteAccount(labSession.user, user.id); notify("Hesap silindi."); render(); reopenClinicCard(); } catch (error) { notify(error.message); }
     }
     if (el.id === "legacy-fetch" && labSession?.org?.legacyImport) {
       try {
