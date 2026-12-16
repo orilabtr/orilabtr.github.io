@@ -18,6 +18,7 @@
       "migrations_dir": "migrations-files"
     }
   ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "orilab-dosyalar" }],
   "triggers": { "crons": ["0 0 * * *", "0 6 * * *"] },
   "vars": {
     "PLATFORM_EMAIL": "yönetici@isnerde.com",
